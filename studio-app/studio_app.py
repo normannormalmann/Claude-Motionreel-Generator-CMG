@@ -247,7 +247,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self._start_update()
         if path == "/api/voice":
             data = self._read_json()
-            return self._send_json(self.server.voice.update(data.get("service"), data.get("google_key")))
+            return self._send_json(self.server.voice.update(data.get("service"), data.get("google_key"),
+                                                                  data.get("language")))
         if path == "/api/conversations/open":
             try:
                 bridge.open_conversation(str(self._read_json().get("id", "")))

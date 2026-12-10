@@ -69,6 +69,10 @@
     'Der Google-Schlüssel kommt aus den Einstellungen deines Computers (GEMINI_API_KEY).':
       'The Google key comes from your computer’s settings (GEMINI_API_KEY).',
     'Sprecherstimme gespeichert.': 'Narrator voice saved.',
+    'Sprache der Sprecherstimme gespeichert.': 'Narrator language saved.',
+    'Wie der Sprechertext': 'Same as the narration text',
+    'Englisch': 'English',
+    'Unbekannte Sprache für die Sprecherstimme.': 'Unknown language for the narrator voice.',
     'Bitte den Google-Schlüssel einfügen.': 'Please paste the Google key.',
     'Google-Schlüssel gespeichert.': 'Google key saved.',
     'Google-Schlüssel entfernt. Die Sprecherstimme kommt jetzt von Microsoft.':

@@ -35,8 +35,9 @@ def main():
         time.sleep(30)
     if "umgebung" in message:
         # Zeigt, was das Studio der KI an Einstellungen mitgibt (vom Schlüssel nur die Länge).
-        emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "dienst={} schluessel={}".format(
-            os.environ.get("CMG_TTS_DIENST"), len(os.environ.get("GEMINI_API_KEY", "")))}]}})
+        emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "dienst={} schluessel={} sprache={}".format(
+            os.environ.get("CMG_TTS_DIENST"), len(os.environ.get("GEMINI_API_KEY", "")),
+            os.environ.get("CMG_TTS_SPRACHE"))}]}})
     if "ablaufplan" in message:
         emit({"type": "assistant", "message": {"content": [
             {"type": "text", "text": "- Szene 1: Aufhänger\n- Szene 2: Schluss\n\n<<ABLAUFPLAN>>"}]}})

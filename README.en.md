@@ -172,7 +172,9 @@ You choose the voice under **"Info" → "Narrator voice"**:
 
 > **Good to know:** The narration text is sent to the selected service. The Google key stays on your computer. The AI in the studio can use it, just as it works with your permissions otherwise.
 
-If you change a sentence, only that section is spoken again. For English narration, tell the AI the language you want.
+In the same place you choose the **language** of the voice: German, English or "Same as the narration text" (default).
+
+If you change a sentence, only that section is spoken again.
 
 ---
 
