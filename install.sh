@@ -23,7 +23,7 @@ MIN_PYTHON_MINOR=9
 PREFERRED_PYTHONS=(python3.13 python3.12 python3.11 python3.10 python3)
 PYTHON_PACKAGES=(playwright pillow numpy)
 # Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
-VOICE_PACKAGES=("edge-tts>=7.2" "google-genai>=2.25.0")
+VOICE_PACKAGES=(edge-tts google-genai)
 TOOL_FILES=(selbsttest.py sprecher.py pruefen.py STUDIO-REGELN.md)
 LOG_FILE="${CMG_LOG_FILE:-${TMPDIR:-/tmp}/cmg-install.log}"
 
@@ -39,6 +39,7 @@ APP_DIR="$APP_DATA_DIR/app"
 # Geprüfte Versionen von Codex und den Python-Paketen stehen in versions.json (siehe load_versions).
 CODEX_VERSION=""
 PINNED_PACKAGES=()
+PINNED_VOICE_PACKAGES=()
 VERSIONS_FILE=""
 APP_FILES=(studio_app.py claude_bridge.py engines.py conversations.py stop_studio.py updates.py update_runner.py voice_settings.py platform_support.py media_files.py presets.py make_icon.py static/index.html static/app.css static/app.js static/i18n.js static/presets.js static/favicon.png static/apple-touch-icon.png)
 
@@ -130,7 +131,7 @@ load_versions() {
   VERSIONS_FILE="$(mktemp)"
   values="$(mktemp)"
   fetch_repo_file versions.json "$VERSIONS_FILE"
-  "$PYTHON" - "$VERSIONS_FILE" "${PYTHON_PACKAGES[@]}" >"$values" <<'PYVERSIONS' || die "versions.json ist ungültig."
+  "$PYTHON" - "$VERSIONS_FILE" "${PYTHON_PACKAGES[@]}" "${VOICE_PACKAGES[@]}" >"$values" <<'PYVERSIONS' || die "versions.json ist ungültig."
 import json, re, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
 version = re.compile(r"\d+(\.\d+)+")
@@ -144,11 +145,14 @@ for name in sys.argv[2:]:
     print("{}=={}".format(name, number))
 PYVERSIONS
   PINNED_PACKAGES=()
+  PINNED_VOICE_PACKAGES=()
   while IFS= read -r line; do
-    if [ "$first" = 1 ]; then CODEX_VERSION="$line"; first=0; else PINNED_PACKAGES+=("$line"); fi
+    if [ "$first" = 1 ]; then CODEX_VERSION="$line"; first=0
+    elif [ "${#PINNED_PACKAGES[@]}" -lt "${#PYTHON_PACKAGES[@]}" ]; then PINNED_PACKAGES+=("$line")
+    else PINNED_VOICE_PACKAGES+=("$line"); fi
   done <"$values"
   rm -f "$values"
-  ok "Geprüfte Versionen: Codex $CODEX_VERSION, ${PINNED_PACKAGES[*]}"
+  ok "Geprüfte Versionen: Codex $CODEX_VERSION, ${PINNED_PACKAGES[*]} ${PINNED_VOICE_PACKAGES[*]}"
 }
 
 # Beim Update aus dem Studio gibt es niemanden, der ein Passwort eingeben könnte:
@@ -400,9 +404,12 @@ install_render_tools() {
     "$VENV_PYTHON" -m pip install --disable-pip-version-check --upgrade "${PYTHON_PACKAGES[@]}"
   fi
   # Einzeln installieren: Scheitert ein Paket, bleibt die andere Stimme trotzdem nutzbar.
-  local package
-  for package in "${VOICE_PACKAGES[@]}"; do
-    if ! "$VENV_PYTHON" -m pip install --disable-pip-version-check "$package"; then
+  # Passt die geprüfte Version nicht zu diesem Python, kommt die neueste passende.
+  local package i
+  for i in "${!VOICE_PACKAGES[@]}"; do
+    package="${VOICE_PACKAGES[$i]}"
+    if ! "$VENV_PYTHON" -m pip install --disable-pip-version-check "${PINNED_VOICE_PACKAGES[$i]}" \
+      && ! "$VENV_PYTHON" -m pip install --disable-pip-version-check --upgrade "$package"; then
       warn "Das Paket $package für die Sprecherstimme ließ sich nicht installieren. Diese Sprecherstimme steht damit nicht zur Verfügung; alles andere funktioniert."
     fi
   done

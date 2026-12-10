@@ -1,9 +1,11 @@
 {
-  "cmg": "1.4.1",
+  "cmg": "1.4.2",
   "codex": "0.162.1",
   "python_packages": {
     "playwright": "1.64.0",
     "pillow": "13.0.0",
-    "numpy": "2.5.4"
+    "numpy": "2.5.4",
+    "edge-tts": "7.3.1",
+    "google-genai": "3.9.0"
   }
 }
