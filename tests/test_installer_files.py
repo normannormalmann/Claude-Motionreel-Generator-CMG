@@ -1,0 +1,41 @@
+"""Die Installer müssen jede Datei der Studio-App mitliefern – sonst startet ein frisch installiertes Studio nicht."""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP_DIR = ROOT / "studio-app"
+IGNORED_DIRS = {"__pycache__"}
+
+
+def app_files():
+    return {path.relative_to(APP_DIR).as_posix() for path in APP_DIR.rglob("*")
+            if path.is_file() and not IGNORED_DIRS.intersection(path.relative_to(APP_DIR).parts)}
+
+
+def listed_files(script, pattern, separator):
+    text = (ROOT / script).read_text(encoding="utf-8")
+    match = re.search(pattern, text, re.MULTILINE)
+    if not match:
+        raise AssertionError("Dateiliste in {} nicht gefunden".format(script))
+    return {entry.strip(" '\"") for entry in match.group(1).split(separator) if entry.strip(" '\"")}
+
+
+class InstallerFileTests(unittest.TestCase):
+    def test_windows_installer_ships_every_app_file(self):
+        self.assertEqual(listed_files("install.ps1", r"^\$AppFiles = @\((.*)\)$", ","), app_files())
+
+    def test_unix_installer_ships_every_app_file(self):
+        self.assertEqual(listed_files("install.sh", r"^APP_FILES=\((.*)\)$", None), app_files())
+
+    def test_page_only_loads_scripts_that_exist(self):
+        page = (APP_DIR / "static" / "index.html").read_text(encoding="utf-8")
+        scripts = re.findall(r'<script src="/static/([^"]+)"', page)
+        self.assertTrue(scripts)
+        for name in scripts:
+            self.assertIn("static/" + name, app_files())
+
+
+if __name__ == "__main__":
+    unittest.main()

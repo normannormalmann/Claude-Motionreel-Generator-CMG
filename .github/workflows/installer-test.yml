@@ -86,6 +86,10 @@ jobs:
           for f in studio_app.py claude_bridge.py engines.py conversations.py stop_studio.py updates.py update_runner.py versions.json platform_support.py media_files.py presets.py static/index.html static/app.js static/presets.js static/favicon.png icon.png config.json; do
             test -f "$data/app/$f" || test -f "$data/$f" || { echo "Fehlt: $f"; exit 1; }
           done
+          # Jede Datei der Studio-App muss installiert sein (eine fehlende legt die Oberfläche lahm).
+          (cd studio-app && find . -type f -not -path "*/__pycache__/*") | while read -r f; do
+            test -f "$data/app/$f" || { echo "Nicht installiert: $f"; exit 1; }
+          done
           "$py" -m unittest discover -s tests -v
 
       - name: Protokoll hochladen
