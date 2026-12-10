@@ -487,6 +487,33 @@ class ChatTests(ServerTestCase):
         self.assertEqual(len(titles), 2)
         self.assertIn(first_id, titles)
 
+    def test_long_conversation_keeps_delivering_events(self):
+        # Der Verlauf wird ab MAX_ITEMS gekürzt; die Zählung der Ereignisse darf dabei nicht zurückspringen.
+        with mock.patch.object(claude_bridge, "MAX_ITEMS", 3):
+            self.request("POST", "/api/chat", body={"message": "Erstes"})
+            total = len(self.wait_until_idle())
+            self.assertEqual(total, 3)
+            # Ein Browser, der vor dem Abschluss schon drei Ereignisse kannte, bekommt das vierte ("fertig").
+            state = json.loads(self.request("GET", "/api/state?from=3")[1])
+            self.assertEqual([item["kind"] for item in state["items"]], ["done"])
+            self.assertEqual(state["next"], 4)
+            self.request("POST", "/api/chat", body={"message": "Zweites"})
+            self.wait_until_idle()
+            # Wer erst nach dem Kürzen wieder fragt, bekommt die noch vorhandenen Einträge und zählt richtig weiter.
+            state = json.loads(self.request("GET", "/api/state?from=4")[1])
+            self.assertEqual([item["kind"] for item in state["items"]], ["assistant", "tool", "done"])
+            self.assertEqual(state["next"], 8)
+            self.assertEqual(json.loads(self.request("GET", "/api/state?from=8")[1])["items"], [])
+        self.assertEqual(len(json.loads((self.data / "chat.json").read_text(encoding="utf-8"))), 3)
+
+    def test_event_count_restarts_with_a_new_conversation(self):
+        with mock.patch.object(claude_bridge, "MAX_ITEMS", 3):
+            self.request("POST", "/api/chat", body={"message": "Erstes"})
+            self.wait_until_idle()
+            self.request("POST", "/api/reset", body={})
+            state = json.loads(self.request("GET", "/api/state?from=0")[1])
+        self.assertEqual((state["items"], state["next"]), ([], 0))
+
     def test_other_tabs_notice_a_conversation_switch(self):
         _, data, _ = self.request("GET", "/api/state?from=0")
         epoch = json.loads(data)["epoch"]
@@ -682,12 +709,19 @@ class BrowserTests(ServerTestCase):
                 self.assertEqual(page.locator(".done-note").inner_text(), "✓ Done")
                 # Deutsche Arbeitsschritte vom Server werden übersetzt, Dateinamen bleiben erhalten.
                 self.assertIn("Creates fake.mp4", page.locator("#messages").inner_text())
+                page.locator("#prompt").fill("Unfinished draft")
                 page.get_by_role("button", name="Info").click()
                 self.assertIn("disclaimer", page.locator("#info [data-i18n-html]").inner_text())
                 page.select_option("#lang", "de")
                 page.locator("#new-project").filter(has_text="Neues Gespräch").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(page.locator("html").get_attribute("lang"), "de")
-                self.assertIn("Erstellt fake.mp4", page.locator("#messages").inner_text())
+                # Der Verlauf wird nach dem Neuladen erst vom Server geholt.
+                page.locator("#messages").filter(has_text="Erstellt fake.mp4").wait_for(timeout=WAIT_SECONDS * 1000)
+                # Ein noch nicht gesendeter Entwurf übersteht den Sprachwechsel – aber nur diesen einen.
+                self.assertEqual(page.locator("#prompt").input_value(), "Unfinished draft")
+                page.reload()
+                page.locator("#messages").filter(has_text="Erstellt fake.mp4").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator("#prompt").input_value(), "")
             finally:
                 browser.close()
 

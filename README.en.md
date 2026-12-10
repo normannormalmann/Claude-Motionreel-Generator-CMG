@@ -87,19 +87,19 @@ When asked for your password, type it and press Enter. Nothing appears while you
 ## Your first video
 
 1. Double-click **"Motion Studio"** on your desktop. On a Mac you'll also find it in Finder under **Applications**. The studio opens in your browser.
-2. The first time, click **"Jetzt anmelden"** (sign in now) and sign in with your Claude account.
-3. Pick a template at the bottom, such as **"Showreel"**, or describe your video in your own words. Then click **"Senden"** (send). You can write in English.
-4. Claude plans, renders and checks the video. The left side shows what Claude is working on. First you always get a quick low-resolution **preview** ("Vorschau"). It appears on the right and plays right there.
+2. The first time, click **"Sign in now"** and sign in with your Claude account.
+3. Pick a template at the bottom, such as **"Showreel"**, or describe your video in your own words. Then click **"Send"**.
+4. Claude plans, renders and checks the video. The left side shows what Claude is working on. First you always get a quick low-resolution **preview**. It appears on the right and plays right there.
 5. To make changes, just keep writing, for example "Make the second scene slower".
-6. Happy with the preview? Click **"Finale Version erstellen"** (create final version) on the right. Only then is the video rendered at full resolution.
+6. Happy with the preview? Click **"Create final version"** on the right. Only then is the video rendered at full resolution.
 
 <img src="docs/images/anmeldung.png" alt="Sign-in dialog in Motion Studio" width="640">
 
 <sub>The first time, you sign in to Claude right inside the studio.</sub>
 
-Drag your own music, logos or images into the **"Eigene Dateien"** (your files) box on the right. **"Neues Gespräch"** (new conversation) starts a new project. Your videos are kept.
+Drag your own music, logos or images into the **"Your files"** box on the right. **"New conversation"** starts a new project. Your videos are kept.
 
-**Earlier conversations:** **"Gespräche"** (conversations) at the top lists all your earlier conversations. The search box looks through titles and every message, including the AI's answers. **"Öffnen"** (open) picks up exactly where you left off, with that conversation's history and videos.
+**Earlier conversations:** **"Conversations"** at the top lists all your earlier conversations. The search box looks through titles and every message, including the AI's answers. **"Open"** picks up exactly where you left off, with that conversation's history and videos.
 
 <img src="docs/images/gespraeche.png" alt="Searching and reopening earlier conversations" width="640">
 
@@ -138,7 +138,7 @@ Inside you'll find:
 
 ## Using ChatGPT instead of Claude
 
-Under **"Modell"** (model) at the top right, you choose who builds your video:
+Under **"Model"** at the top right, you choose who builds your video:
 
 | Choice | Service | Sign-in |
 |---|---|---|
@@ -151,7 +151,7 @@ The first time you pick a GPT model, the studio asks you to sign in with ChatGPT
 
 <img src="docs/images/anmeldung-chatgpt.png" alt="ChatGPT sign-in dialog in the Motion Studio" width="640">
 
-You can also switch in the middle of a conversation. The new service doesn't know the conversation so far, though. Briefly tell it what you're working on, or start a **"Neues Gespräch"** (new conversation).
+You can also switch in the middle of a conversation. The new service doesn't know the conversation so far, though. Briefly tell it what you're working on, or start a **"New conversation"**.
 
 ---
 
@@ -163,7 +163,7 @@ The studio is available in **German** and **English**. It follows your browser's
 
 ## Updates
 
-Once a day, the studio checks whether a new version is available. If there is one, an **"Update verfügbar"** (update available) button appears at the top. Click it to see what changes, then **"Jetzt aktualisieren"** (update now) installs the update:
+Once a day, the studio checks whether a new version is available. If there is one, an **"Update available"** button appears at the top. Click it to see what changes, then **"Update now"** installs the update:
 
 - The update is blocked while a job is running, so no render is lost.
 - The studio closes briefly, updates in the background and then reopens on its own in a new tab.
@@ -178,12 +178,12 @@ Every new version is tested automatically on Windows, macOS and Linux first. For
 
 ## Templates
 
-Below the input field you'll find ready-made templates such as **"Showreel"**, **"Produktfilm"** (product film) and **"Instagram-Reel"**. You can also create your own:
+Below the input field you'll find ready-made templates such as **"Showreel"**, **"Product film"** and **"Instagram Reel"**. You can also create your own:
 
-- **Save:** write a request and click **"＋ Als Vorlage speichern"** (save as template).
+- **Save:** write a request and click **"＋ Save as template"**.
 - **Placeholders:** words in square brackets such as `[Product]` or `[Audience]` are asked for in a small form when you use the template.
 - **Brand settings:** set the format (e.g. 9:16 for Reels), length, colors, fonts, logo and other notes. The studio automatically adds them to every request made with that template. Templates with brand settings show an orange dot.
-- **Manage:** under **"Vorlagen verwalten"** (manage templates) you can edit, copy, delete, export and import templates, for example to share them with your team.
+- **Manage:** under **"Manage templates"** you can edit, copy, delete, export and import templates, for example to share them with your team.
 
 <img src="docs/images/vorlage-bearbeiten.png" alt="Editing a template with placeholders and brand settings" width="640">
 
@@ -221,13 +221,13 @@ At the end, the installer renders a short test animation to confirm that everyth
 |---|---|
 | The installation stops with "FEHLER" (error) | Just run it again. If that doesn't help, send the file `cmg-install.log` from your temp folder to support. The error message shows its path. |
 | The studio doesn't open | Wait a few seconds and double-click "Motion Studio" again. Restarting your computer also helps. |
-| "Verbindung zum Studio unterbrochen" (connection lost) | The studio shuts down a few minutes after you close its browser tab. Just start it again via "Motion Studio". |
+| "Lost connection to the studio" | The studio shuts down a few minutes after you close its browser tab. Just start it again via "Motion Studio". |
 | Windows: "winget ist nicht verfügbar" (winget not available) | Install **"App Installer"** from the Microsoft Store and run the installation again. |
 | Windows: Python is not found | Install Python 3.13 from [python.org](https://www.python.org/downloads/), tick **"Add python.exe to PATH"**, then run the installation again. |
 | The video shows blank or wrong frames | Ask Claude to check `window.seek()`, image and font loading, and the capture timing. |
 | The video feels hectic | Ask Claude for fewer scenes, longer holds and calmer transitions. |
 | Fedora: the self-test reports missing H.264 | Enable [RPM Fusion](https://rpmfusion.org/Configuration) and install `ffmpeg` from it. |
-| "Codex wurde nicht gefunden" (Codex not found) | Run the installer again. It sets up Codex too. Codex needs Node.js. |
+| "Codex was not found" | Run the installer again. It sets up Codex too. Codex needs Node.js. |
 | ChatGPT reports a usage limit | Your ChatGPT plan has used up its Codex allowance. Wait until it resets, or switch to Claude at the top. |
 
 ---

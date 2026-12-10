@@ -57,6 +57,8 @@
     'Bitte öffne das Studio erneut über das Symbol „Motion Studio“.':
       'Please open the studio again using the “Motion Studio” icon.',
     'Unbekannter Fehler': 'Unknown error',
+    'Die Sprache lässt sich nicht umstellen, weil der Browser keine Einstellungen speichert.':
+      'The language cannot be changed because the browser does not store settings.',
 
     // Unterstützen
     'Dein Video ist fertig! Gefällt dir das Studio? Ein Stern auf GitHub hilft anderen, es zu finden – und über einen Kaffee freue ich mich sehr.':
