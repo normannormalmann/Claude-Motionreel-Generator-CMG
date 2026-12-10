@@ -30,6 +30,7 @@ DEFAULT_SAMPLES = 12
 TITLE_SAFE = 0.80  # wichtiger Text gehört in die inneren 80 % des Bildes
 MIN_TEXT_HEIGHT = 0.022  # Schriftgröße im Verhältnis zur Bildhöhe (ca. 24 px bei 1080)
 BLANK_STDDEV = 1.0
+PIXEL_NOISE = 24  # von 255; kleinere Abweichungen sind Rauschen des Browsers an Kanten
 SOLID_OPACITY = 0.6  # ab hier gilt ein Text als voll sichtbar
 BLACK_SECONDS = 0.5
 FREEZE_SECONDS = 4.0
@@ -238,6 +239,20 @@ def is_blank(image_bytes):
     return ImageStat.Stat(image).stddev[0] < BLANK_STDDEV
 
 
+def images_differ(first_bytes, second_bytes):
+    """Sichtbarer Unterschied zwischen zwei Bildschirmfotos? Rauschen von wenigen Helligkeitsstufen zählt nicht."""
+    if first_bytes == second_bytes:
+        return False
+    import io
+
+    from PIL import Image, ImageChops
+    first = Image.open(io.BytesIO(first_bytes)).convert("RGB")
+    second = Image.open(io.BytesIO(second_bytes)).convert("RGB")
+    if first.size != second.size:
+        return True
+    return max(high for _, high in ImageChops.difference(first, second).getextrema()) > PIXEL_NOISE
+
+
 def sample_moments(duration, count):
     """Gleichmäßig verteilte Zeitpunkte, weder ganz am Anfang noch ganz am Ende."""
     return [round(duration * (index + 0.5) / count, 3) for index in range(count)]
@@ -258,7 +273,7 @@ def inspect_page(page, moments, width, height, report):
     # Rückwärts noch einmal: Jeder Zeitpunkt muss unabhängig von der Reihenfolge gleich aussehen.
     for moment in reversed(moments):
         page.evaluate("t => window.seek(t)", moment)
-        if page.screenshot() != shots[moment]:
+        if images_differ(page.screenshot(), shots[moment]):
             report.add(ERROR, "Das Bild bei {:.1f} s sieht nicht bei jedem Aufruf gleich aus. Fix: seek(t) muss "
                               "den ganzen Zustand aus t berechnen, ohne Reste vom vorigen Aufruf.".format(moment))
             break

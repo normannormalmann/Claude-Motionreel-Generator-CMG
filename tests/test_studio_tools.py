@@ -319,6 +319,22 @@ class LayoutCheckTests(unittest.TestCase):
         self.assertIn("überlagern", report.errors[0])
 
 
+class ImageCompareTests(unittest.TestCase):
+    @staticmethod
+    def png(color, size=(40, 30)):
+        from PIL import Image
+        buffer = io.BytesIO()
+        Image.new("RGB", size, color).save(buffer, "PNG")
+        return buffer.getvalue()
+
+    def test_browser_noise_is_not_a_difference_but_a_visible_change_is(self):
+        base = self.png((120, 120, 120))
+        self.assertFalse(pruefen.images_differ(base, base))
+        self.assertFalse(pruefen.images_differ(base, self.png((122, 119, 120))))
+        self.assertTrue(pruefen.images_differ(base, self.png((200, 120, 120))))
+        self.assertTrue(pruefen.images_differ(base, self.png((120, 120, 120), size=(41, 30))))
+
+
 class BrowserCheckTests(unittest.TestCase):
     def run_check(self, html):
         try:
