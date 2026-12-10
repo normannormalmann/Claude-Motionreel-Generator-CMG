@@ -137,6 +137,21 @@ class StudioHandler(BaseHTTPRequestHandler):
     def _send_error(self, status, message):
         self._send_json({"error": message}, status)
 
+    def _discard_body(self):
+        """Liest den Inhalt einer abgelehnten Anfrage, bevor die Antwort geht.
+
+        Bleibt er ungelesen, bricht Windows die Verbindung gelegentlich ab, ehe die Gegenseite die
+        Antwort gelesen hat. Große oder unklare Inhalte werden nicht gelesen; dann endet die Verbindung.
+        """
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if 0 <= length <= MAX_JSON_BYTES:
+            self.rfile.read(length)
+        else:
+            self.close_connection = True
+
     def _read_json(self):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_JSON_BYTES:
@@ -217,6 +232,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         # Der eigene Kopf-Eintrag erzwingt bei fremden Seiten eine CORS-Vorabprüfung, die wir nie erlauben.
         if not (self._is_trusted_origin() and self._has_session() and self.headers.get("X-Studio-Request") == "1"):
+            self._discard_body()
             return self._send_error(HTTPStatus.FORBIDDEN, "Zugriff verweigert")
         self.server.last_seen = time.time()
         try:
