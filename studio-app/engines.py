@@ -29,7 +29,11 @@ APP_SYSTEM_PROMPT = (
     "Rendere bei neuen Videos und bei Änderungen immer nur eine Vorschau in niedriger Auflösung "
     "(halbe Breite und Höhe, z. B. 960 × 540 statt 1920 × 1080) und speichere sie mit der Endung "
     "_vorschau.mp4. Erstelle die finale Version in voller Auflösung nur, wenn die Person ausdrücklich "
-    "darum bittet, und biete sie am Ende deiner Antwort an."
+    "darum bittet, und biete sie am Ende deiner Antwort an. Lies vor jedem neuen Video die Datei "
+    "tools/STUDIO-REGELN.md und halte dich daran: Sie beschreibt den Ablauf, die Regeln für Bewegung, die "
+    "Prüfung mit tools/pruefen.py und Erklärvideos mit Sprecherstimme (tools/sprecher.py). Fehlt die Datei, "
+    "arbeite nach CLAUDE.md. Zeigst du einen Ablaufplan zur Freigabe, schreibe als letzte Zeile der Antwort "
+    "genau <<ABLAUFPLAN>>."
 )
 
 

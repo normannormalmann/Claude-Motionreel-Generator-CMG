@@ -23,6 +23,9 @@ $StudioDir = if ($env:CMG_STUDIO_DIR) { $env:CMG_STUDIO_DIR } else { Join-Path (
 $NonInteractive = $env:CMG_NONINTERACTIVE -eq '1'
 $MinPythonMinor = 9
 $PythonPackages = @('playwright', 'pillow', 'numpy')
+# Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
+$VoicePackages = @('edge-tts>=7.2', 'google-genai>=2.25.0')
+$ToolFiles = @('selbsttest.py', 'sprecher.py', 'pruefen.py', 'STUDIO-REGELN.md')
 $LogFile = if ($env:CMG_LOG_FILE) { $env:CMG_LOG_FILE } else { Join-Path $env:TEMP 'cmg-install.log' }
 $ScriptDir = $PSScriptRoot
 # Die Python-Umgebung liegt bewusst außerhalb des Studio-Ordners: Dokumente werden oft per
@@ -36,7 +39,7 @@ $AppDir = Join-Path $AppDataDir 'app'
 $CodexVersion = $null
 $PinnedPackages = @()
 $VersionsFile = $null
-$AppFiles = @('studio_app.py', 'claude_bridge.py', 'engines.py', 'conversations.py', 'stop_studio.py', 'updates.py', 'update_runner.py', 'platform_support.py', 'media_files.py', 'presets.py', 'make_icon.py', 'static/index.html', 'static/app.css', 'static/app.js', 'static/i18n.js', 'static/presets.js', 'static/favicon.png', 'static/apple-touch-icon.png')
+$AppFiles = @('studio_app.py', 'claude_bridge.py', 'engines.py', 'conversations.py', 'stop_studio.py', 'updates.py', 'update_runner.py', 'voice_settings.py', 'platform_support.py', 'media_files.py', 'presets.py', 'make_icon.py', 'static/index.html', 'static/app.css', 'static/app.js', 'static/i18n.js', 'static/presets.js', 'static/favicon.png', 'static/apple-touch-icon.png')
 $HasWinget = [bool](Get-Command winget -ErrorAction SilentlyContinue)
 
 # ---------------------------------------------------------------- Hilfen
@@ -273,13 +276,24 @@ function Install-RenderTools {
         Write-Warn "$($_.Exception.Message). Installiere stattdessen die neuesten passenden Versionen."
         Invoke-Native $VenvPython (@('-m', 'pip', 'install', '--disable-pip-version-check', '--upgrade') + $PythonPackages) 'Die Python-Pakete konnten nicht installiert werden'
     }
+    # Einzeln installieren: Scheitert ein Paket, bleibt die andere Stimme trotzdem nutzbar.
+    foreach ($package in $VoicePackages) {
+        try {
+            Invoke-Native $VenvPython @('-m', 'pip', 'install', '--disable-pip-version-check', $package) "Das Paket $package für die Sprecherstimme ließ sich nicht installieren"
+        } catch {
+            Write-Warn "$($_.Exception.Message). Diese Sprecherstimme steht damit nicht zur Verfügung; alles andere funktioniert."
+        }
+    }
     Invoke-Native $VenvPython @('-m', 'playwright', 'install', 'chromium') 'Chromium konnte nicht installiert werden'
     Write-Ok 'Render-Werkzeuge installiert'
 }
 
 function Write-StudioFiles {
     Get-Template 'BEISPIEL-PROMPTS.md' (Join-Path $StudioDir 'BEISPIEL-PROMPTS.md')
-    Get-Template 'selbsttest.py' (Join-Path $StudioDir 'tools\selbsttest.py')
+    # Werkzeuge und Regeln des Studios werden bei jedem Lauf erneuert.
+    foreach ($file in $ToolFiles) {
+        Get-Template $file (Join-Path $StudioDir "tools\$file")
+    }
 
     $claudeMd = Join-Path $StudioDir 'CLAUDE.md'
     if (Test-Path $claudeMd) { Write-Ok 'CLAUDE.md vorhanden - bleibt unverändert'; return }

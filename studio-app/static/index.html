@@ -136,6 +136,27 @@
           <option value="en">English</option>
         </select>
       </label>
+      <div class="voice-settings">
+        <strong>Sprecherstimme</strong>
+        <p class="fine">Für Erklärvideos mit gesprochenem Text. Der Sprechertext wird dafür an den gewählten Dienst gesendet.</p>
+        <label class="lang-select">
+          <span>Dienst</span>
+          <select id="voice-service">
+            <option value="edge">Microsoft (kostenlos)</option>
+            <option value="google">Google Gemini (eigener Schlüssel)</option>
+          </select>
+        </label>
+        <div id="voice-key-box" hidden>
+          <label for="voice-key">Google-API-Schlüssel</label>
+          <div class="code-row">
+            <input id="voice-key" type="password" autocomplete="off" spellcheck="false">
+            <button class="primary" id="voice-key-save" type="button">Speichern</button>
+          </div>
+          <p class="fine" data-i18n-html="voice-key-help">Den Schlüssel bekommst du in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>. Er bleibt auf diesem Rechner. Google berechnet die Nutzung über dein Konto.</p>
+        </div>
+        <p class="fine" id="voice-status"></p>
+        <button class="ghost small" id="voice-key-remove" type="button" hidden>Schlüssel entfernen</button>
+      </div>
       <p class="fine" id="info-version"></p>
       <p class="fine" data-i18n-html="disclaimer">Nutzung auf eigene Gefahr: Claude arbeitet selbstständig auf deinem Computer, und KI-Ergebnisse können fehlerhaft sein. Details im <a href="https://github.com/normannormalmann/Claude-Motionreel-Generator-CMG#haftungsausschluss" target="_blank" rel="noopener noreferrer">Haftungsausschluss</a>.</p>
       <p class="fine">Claude und Claude Code sind Produkte von Anthropic, ChatGPT und Codex sind Produkte von OpenAI. CMG ist ein unabhängiges Projekt und steht mit keinem der beiden Unternehmen in Verbindung.</p>

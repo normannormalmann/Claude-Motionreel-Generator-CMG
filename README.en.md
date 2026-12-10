@@ -155,6 +155,27 @@ You can also switch in the middle of a conversation. The new service doesn't kno
 
 ---
 
+## Explainer videos with a narrator voice
+
+The studio can create explainer videos with narration and subtitles. Pick the template **"Explainer video"**, **"Explainer from material"** or **"Step-by-step guide"**.
+
+1. The AI first shows you a **plan** with the complete narration text.
+2. **"Approve plan"** starts the work. If something should change, just write it in the input field.
+3. The AI generates the narration, times the visuals to the voice and saves a subtitle file (`.srt`) next to the video.
+
+You choose the voice under **"Info" → "Narrator voice"**:
+
+| Service | Cost | Note |
+|---|---|---|
+| **Microsoft** (default) | free | No sign-in needed. Uses an unofficial route to Microsoft's speech service, which may change or disappear. |
+| **Google Gemini** | Google bills usage through your account | Needs an API key from [Google AI Studio](https://aistudio.google.com/apikey). You enter it in the studio. |
+
+> **Good to know:** The narration text is sent to the selected service. The Google key stays on your computer. The AI in the studio can use it, just as it works with your permissions otherwise.
+
+If you change a sentence, only that section is spoken again. For English narration, tell the AI the language you want.
+
+---
+
 ## Language
 
 The studio is available in **German** and **English**. It follows your browser's language. You can change it in the studio under **"Info" → "Language"**. The AI then answers in that language too.
@@ -178,7 +199,7 @@ Every new version is tested automatically on Windows, macOS and Linux first. For
 
 ## Templates
 
-Below the input field you'll find ready-made templates such as **"Showreel"**, **"Product film"** and **"Instagram Reel"**. You can also create your own:
+Below the input field you'll find ready-made templates such as **"Showreel"**, **"Product film"**, **"Explainer video"**, **"Data story"** and **"Instagram Reel"**. You can also create your own:
 
 - **Save:** write a request and click **"＋ Save as template"**.
 - **Placeholders:** words in square brackets such as `[Product]` or `[Audience]` are asked for in a small form when you use the template.
@@ -201,6 +222,7 @@ Your own templates are stored as `presets.json` in the studio folder, so they're
 | **Codex** (optional) | Lets you use ChatGPT instead of Claude. Installed via Node.js. |
 | **Motion Studio** | The browser interface you use to work with the AI |
 | **Python** with Playwright, Pillow and NumPy | Drives the rendering of individual frames |
+| **edge-tts** and **google-genai** (Python packages) | Narrator voice for explainer videos (Microsoft or Google) |
 | **Chromium** (via Playwright) | An invisible browser that captures the animation frame by frame |
 | **FFmpeg** | Combines the frames into an MP4 file |
 | **Node.js** | Helper tool for Claude (optional) |

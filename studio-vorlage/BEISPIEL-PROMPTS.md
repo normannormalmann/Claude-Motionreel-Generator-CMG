@@ -82,7 +82,28 @@ Erstelle eine neue Vorschau mit Ton (Video H.264, Audio AAC).
 
 ---
 
-## 5. Den Ablauf dauerhaft speichern
+## 5. Erklärvideo mit Sprecherstimme
+
+```
+Erstelle ein Erklärvideo über [Thema].
+
+Zielgruppe: [Zielgruppe]
+Kernaussage: [Was soll hängen bleiben?]
+Länge: etwa 60 Sekunden, mit Sprecherstimme und Untertiteln.
+
+Beginne mit einem Aufhänger, erkläre eine Einsicht pro Szene
+und schließe mit der Kernaussage.
+Zeige mir zuerst den Ablaufplan mit dem Sprechertext.
+Erstelle die Vorschau erst nach meiner Freigabe.
+```
+
+Du bekommst zuerst einen Ablaufplan. Mit „Plan freigeben“ geht es los.
+Welche Stimme spricht, stellst du im Studio unter „Info“ → „Sprecherstimme“ ein.
+Später einen Satz ändern: „Ändere im Sprechertext den zweiten Satz in: …“
+
+---
+
+## 6. Den Ablauf dauerhaft speichern
 
 Sobald dein erstes Video funktioniert hat:
 

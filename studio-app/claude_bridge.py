@@ -72,6 +72,8 @@ class StudioBridge:
         self.epoch = 0
         self.busy = False
         self._stopped = False
+        # Zusätzliche Umgebungsvariablen für die KI (z. B. die Einstellungen der Sprecherstimme).
+        self.extra_environment = dict
 
     # ------------------------------------------------------------ Persistenz
 
@@ -193,7 +195,7 @@ class StudioBridge:
                 (base / self.folder).mkdir(parents=True, exist_ok=True)
             args = command + engine.chat_args(model, self.sessions.get(engine.key), self.folder, lang)
             self._process = subprocess.Popen(
-                args, cwd=str(self.studio_dir), env=ps.tool_environment(),
+                args, cwd=str(self.studio_dir), env=dict(ps.tool_environment(), **self.extra_environment()),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 **ps.hidden_process_flags(), **session_flags
             )
