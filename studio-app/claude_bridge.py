@@ -62,6 +62,7 @@ class StudioBridge:
         self._login_lines = []
         self._login_state = "idle"
         self.items = self._load_json("chat.json", [])
+        self._dropped = 0  # vorn gekürzte Einträge; die Zählung für die Browser läuft fortlaufend weiter
         self.sessions, self.engine_key, self.folder = self._load_sessions()
         session = self._load_json("session.json", {})
         session = session if isinstance(session, dict) else {}
@@ -101,7 +102,9 @@ class StudioBridge:
         os.replace(temp, target)
 
     def _persist(self):
-        self.items = self.items[-MAX_ITEMS:]
+        excess = max(0, len(self.items) - MAX_ITEMS)
+        self.items = self.items[excess:]
+        self._dropped += excess
         self._save_json("chat.json", self.items)
         self._save_json("session.json", {"sessions": self.sessions, "engine": self.engine_key, "folder": self.folder,
                                          "id": self.conversation_id, "updated": self.updated})
@@ -127,12 +130,14 @@ class StudioBridge:
     # ------------------------------------------------------------ Status
 
     def snapshot(self, start):
+        """Einträge ab der fortlaufenden Position start; sie zählt auch gekürzte Einträge mit."""
         with self._lock:
-            return {"items": self.items[start:], "next": len(self.items), "busy": self.busy, "epoch": self.epoch}
+            return {"items": self.items[max(0, start - self._dropped):], "next": self._dropped + len(self.items),
+                    "busy": self.busy, "epoch": self.epoch}
 
     def wait_for_items(self, start, timeout):
         with self._lock:
-            self._lock.wait_for(lambda: len(self.items) > start or not self.busy, timeout=timeout)
+            self._lock.wait_for(lambda: self._dropped + len(self.items) > start or not self.busy, timeout=timeout)
         return self.snapshot(start)
 
     def auth_status(self, engine_key="claude", force=False):
@@ -308,6 +313,7 @@ class StudioBridge:
         self.folder = folder if isinstance(folder, str) and FOLDER_PATTERN.fullmatch(folder) else None
         self.conversation_id = record.get("id") if valid_id(record.get("id")) else None
         self.updated = record.get("updated") if isinstance(record.get("updated"), (int, float)) else 0
+        self._dropped = 0
         self.epoch += 1  # andere offene Browser-Tabs laden das Gespräch dann neu
         self._persist()
         self._lock.notify_all()

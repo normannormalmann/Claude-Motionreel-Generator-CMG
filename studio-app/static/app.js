@@ -13,6 +13,7 @@
   const SEARCH_DELAY_MS = 250;
   const DEFAULT_MODEL = 'opus';
   const SUPPORT_HINT_KEY = 'studio-support-hint-shown';
+  const DRAFT_KEY = 'studio-draft';
   const REPO_URL = 'https://github.com/normannormalmann/Claude-Motionreel-Generator-CMG';
   const COFFEE_URL = 'https://buymeacoffee.com/normanschou';
   const ENGINES = {
@@ -177,7 +178,7 @@
     $('send').disabled = busy;
     if (!$('update').hidden && !state.updating && !$('update-start').hidden) {
       $('update-start').disabled = busy;
-      $('update-status').textContent = busy ? 'Warte, bis der laufende Auftrag fertig ist.' : '';
+      $('update-status').textContent = busy ? t('Warte, bis der laufende Auftrag fertig ist.') : '';
     }
   }
 
@@ -255,6 +256,23 @@
   function requestFinal(file) {
     if (state.busy) { toast(t('Es läuft gerade noch ein Auftrag.')); return; }
     sendMessage(t('Bitte erstelle jetzt die finale Version von {0} in voller Auflösung.', file.name));
+  }
+
+  // Der Sprachwechsel lädt die Seite neu. Ein noch nicht gesendeter Entwurf reist im Speicher dieses Tabs mit.
+  function switchLanguage(next) {
+    try { sessionStorage.setItem(DRAFT_KEY, $('prompt').value); } catch (error) { /* ohne Speicher */ }
+    if (I18N.setLanguage(next) !== false) return;
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch (error) { /* ohne Speicher */ }
+    $('lang').value = I18N.lang;
+    toast(t('Die Sprache lässt sich nicht umstellen, weil der Browser keine Einstellungen speichert.'));
+  }
+
+  function restoreDraft() {
+    try {
+      const draft = sessionStorage.getItem(DRAFT_KEY);
+      sessionStorage.removeItem(DRAFT_KEY);
+      if (draft) $('prompt').value = draft;
+    } catch (error) { /* ohne Speicher */ }
   }
 
   // ------------------------------------------------------------ Dateien
@@ -599,7 +617,8 @@
   function setupControls() {
     I18N.applyToPage();
     $('lang').value = I18N.lang;
-    $('lang').addEventListener('change', () => I18N.setLanguage($('lang').value));
+    $('lang').addEventListener('change', () => switchLanguage($('lang').value));
+    restoreDraft();
     try { $('model').value = localStorage.getItem('studio-model') || DEFAULT_MODEL; } catch (e) { /* ohne Speicher */ }
     if (!$('model').value) $('model').value = DEFAULT_MODEL;
     $('model').addEventListener('change', async () => {
