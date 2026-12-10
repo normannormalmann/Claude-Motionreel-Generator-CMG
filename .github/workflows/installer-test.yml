@@ -58,7 +58,7 @@ jobs:
             studio="$(xdg-user-dir DOCUMENTS)/Claude-Motion-Studio"
           fi
           echo "Studio-Ordner: $studio"
-          for f in CLAUDE.md BEISPIEL-PROMPTS.md tools/selbsttest.py tools/sprecher.py tools/pruefen.py tools/STUDIO-REGELN.md exports assets; do
+          for f in CLAUDE.md BEISPIEL-PROMPTS.md tools/selbsttest.py tools/sprecher.py tools/pruefen.py tools/rendern.py tools/STUDIO-REGELN.md exports assets; do
             test -e "$studio/$f" || { echo "Fehlt: $f"; exit 1; }
           done
           if grep -q '{{' "$studio/CLAUDE.md"; then echo "Platzhalter nicht ersetzt"; exit 1; fi
