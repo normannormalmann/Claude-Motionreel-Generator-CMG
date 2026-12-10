@@ -36,6 +36,17 @@ class InstallerFileTests(unittest.TestCase):
         self.assertEqual(listed_files("install.ps1", r"^\$ToolFiles = @\((.*)\)$", ","), tools)
         self.assertEqual(listed_files("install.sh", r"^TOOL_FILES=\((.*)\)$", None), tools)
 
+    def test_every_installed_python_package_has_a_checked_version(self):
+        # Nur Pakete aus versions.json erfasst der wöchentliche Versions-Check.
+        import json
+        checked = set(json.loads((ROOT / "versions.json").read_text(encoding="utf-8"))["python_packages"])
+        windows = (listed_files("install.ps1", r"^\$PythonPackages = @\((.*)\)$", ",")
+                   | listed_files("install.ps1", r"^\$VoicePackages = @\((.*)\)$", ","))
+        unix = (listed_files("install.sh", r"^PYTHON_PACKAGES=\((.*)\)$", None)
+                | listed_files("install.sh", r"^VOICE_PACKAGES=\((.*)\)$", None))
+        self.assertEqual(windows, checked)
+        self.assertEqual(unix, checked)
+
     def test_page_only_loads_scripts_that_exist(self):
         page = (APP_DIR / "static" / "index.html").read_text(encoding="utf-8")
         scripts = re.findall(r'<script src="/static/([^"]+)"', page)

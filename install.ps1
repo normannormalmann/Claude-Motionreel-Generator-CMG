@@ -24,7 +24,7 @@ $NonInteractive = $env:CMG_NONINTERACTIVE -eq '1'
 $MinPythonMinor = 9
 $PythonPackages = @('playwright', 'pillow', 'numpy')
 # Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
-$VoicePackages = @('edge-tts>=7.2', 'google-genai>=2.25.0')
+$VoicePackages = @('edge-tts', 'google-genai')
 $ToolFiles = @('selbsttest.py', 'sprecher.py', 'pruefen.py', 'STUDIO-REGELN.md')
 $LogFile = if ($env:CMG_LOG_FILE) { $env:CMG_LOG_FILE } else { Join-Path $env:TEMP 'cmg-install.log' }
 $ScriptDir = $PSScriptRoot
@@ -38,6 +38,7 @@ $AppDir = Join-Path $AppDataDir 'app'
 # Geprüfte Versionen von Codex und den Python-Paketen stehen in versions.json (siehe Read-Versions).
 $CodexVersion = $null
 $PinnedPackages = @()
+$PinnedVoicePackages = @()
 $VersionsFile = $null
 $AppFiles = @('studio_app.py', 'claude_bridge.py', 'engines.py', 'conversations.py', 'stop_studio.py', 'updates.py', 'update_runner.py', 'voice_settings.py', 'platform_support.py', 'media_files.py', 'presets.py', 'make_icon.py', 'static/index.html', 'static/app.css', 'static/app.js', 'static/i18n.js', 'static/presets.js', 'static/favicon.png', 'static/apple-touch-icon.png')
 $HasWinget = [bool](Get-Command winget -ErrorAction SilentlyContinue)
@@ -148,7 +149,12 @@ function Read-Versions {
         if ($version -notmatch $versionPattern) { throw "versions.json ist ungültig ($name)." }
         "$name==$version"
     }
-    Write-Ok ("Geprüfte Versionen: Codex $CodexVersion, " + ($PinnedPackages -join ', '))
+    $script:PinnedVoicePackages = foreach ($name in $VoicePackages) {
+        $version = $versions.python_packages.$name
+        if ($version -notmatch $versionPattern) { throw "versions.json ist ungültig ($name)." }
+        "$name==$version"
+    }
+    Write-Ok ("Geprüfte Versionen: Codex $CodexVersion, " + (($PinnedPackages + $PinnedVoicePackages) -join ', '))
 }
 
 # Hält die installierte Version fest – erst ganz am Ende, damit ein abgebrochenes Update erneut angeboten wird.
@@ -277,9 +283,15 @@ function Install-RenderTools {
         Invoke-Native $VenvPython (@('-m', 'pip', 'install', '--disable-pip-version-check', '--upgrade') + $PythonPackages) 'Die Python-Pakete konnten nicht installiert werden'
     }
     # Einzeln installieren: Scheitert ein Paket, bleibt die andere Stimme trotzdem nutzbar.
-    foreach ($package in $VoicePackages) {
+    for ($i = 0; $i -lt $VoicePackages.Count; $i++) {
+        $package = $VoicePackages[$i]
         try {
-            Invoke-Native $VenvPython @('-m', 'pip', 'install', '--disable-pip-version-check', $package) "Das Paket $package für die Sprecherstimme ließ sich nicht installieren"
+            try {
+                Invoke-Native $VenvPython @('-m', 'pip', 'install', '--disable-pip-version-check', @($PinnedVoicePackages)[$i]) "Die geprüfte Version von $package ließ sich nicht installieren"
+            } catch {
+                # Ältere Python-Versionen bekommen die neueste dazu passende Version.
+                Invoke-Native $VenvPython @('-m', 'pip', 'install', '--disable-pip-version-check', '--upgrade', $package) "Das Paket $package für die Sprecherstimme ließ sich nicht installieren"
+            }
         } catch {
             Write-Warn "$($_.Exception.Message). Diese Sprecherstimme steht damit nicht zur Verfügung; alles andere funktioniert."
         }
