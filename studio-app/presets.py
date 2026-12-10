@@ -52,12 +52,44 @@ REEL_TEXT = (
     "Halte alle Texte groß, kurz und innerhalb der sicheren Zone (oben und unten je 250 Pixel frei).\n"
     "Schließe mit dieser Aufforderung: [Handlungsaufforderung]."
 )
+PLAN_FIRST = "Zeige mir zuerst den Ablaufplan mit dem Sprechertext. Erstelle die Vorschau erst nach meiner Freigabe."
+EXPLAINER_TEXT = (
+    "Erstelle ein Erklärvideo über [Thema].\n\n"
+    "Zielgruppe: [Zielgruppe]\nKernaussage: [Was soll hängen bleiben?]\n"
+    "Länge: etwa 60 Sekunden, mit Sprecherstimme und Untertiteln.\n\n"
+    "Beginne mit einem Aufhänger, erkläre eine Einsicht pro Szene und schließe mit der Kernaussage.\n" + PLAN_FIRST
+)
+EXPLAINER_MATERIAL_TEXT = (
+    "Erstelle ein Erklärvideo aus diesem Material:\n[Text einfügen oder Datei in assets nennen]\n\n"
+    "Zielgruppe: [Zielgruppe]\nLänge: etwa 90 Sekunden, mit Sprecherstimme und Untertiteln.\n\n"
+    "Verwende nur Fakten aus dem Material und erfinde nichts dazu. Wähle die drei wichtigsten Punkte aus.\n"
+    + PLAN_FIRST
+)
+DATA_STORY_TEXT = (
+    "Erstelle eine Daten-Story als Video, etwa 30 Sekunden, ohne Sprecher.\n\n"
+    "Daten: [Zahlen einfügen oder Datei in assets nennen]\nAussage: [Was zeigen die Zahlen?]\n"
+    "Quelle: [Quelle]\n\n"
+    "Baue das Diagramm Schritt für Schritt auf, sodass jeder Schritt eine Aussage macht.\n"
+    "Beschrifte die Achsen, hebe die wichtigste Zahl groß hervor und nenne die Quelle klein am Ende.\n"
+    "Verwende nur die Zahlen, die ich dir gegeben habe."
+)
+GUIDE_TEXT = (
+    "Erstelle eine Schritt-für-Schritt-Anleitung als Video: [Was kann man danach?]\n\n"
+    "Schritte:\n[Ein Schritt pro Zeile]\n\n"
+    "Mit Sprecherstimme und Untertiteln. Pro Schritt eine Szene mit Schrittnummer und Fortschrittsanzeige.\n"
+    "Zum Schluss alle Schritte als Übersicht.\n" + PLAN_FIRST
+)
 
 BUILTIN_PRESETS = (
     {"id": "builtin-showreel", "name": "Showreel", "text": SHOWREEL_TEXT, "brand": None},
     {"id": "builtin-produktfilm", "name": "Produktfilm", "text": PRODUCT_TEXT, "brand": None},
     {"id": "builtin-reel", "name": "Instagram-Reel", "text": REEL_TEXT,
      "brand": {"format": "9:16", "duration": 15, "colors": [], "fonts": "", "logo": "", "notes": ""}},
+    {"id": "builtin-erklaervideo", "name": "Erklärvideo", "text": EXPLAINER_TEXT, "brand": None},
+    {"id": "builtin-erklaervideo-material", "name": "Erklärvideo aus Material", "text": EXPLAINER_MATERIAL_TEXT,
+     "brand": None},
+    {"id": "builtin-daten", "name": "Daten-Story", "text": DATA_STORY_TEXT, "brand": None},
+    {"id": "builtin-anleitung", "name": "Schritt-für-Schritt-Anleitung", "text": GUIDE_TEXT, "brand": None},
     {"id": "builtin-szene", "name": "Szene ändern", "brand": None, "text": (
         "Überarbeite nur die zweite Szene:\nDer Text soll 0,5 Sekunden länger stehen bleiben.\n"
         "Reduziere das Überschwingen der Buchstaben.\nErstelle anschließend eine neue Vorschau.")},

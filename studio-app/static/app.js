@@ -14,6 +14,8 @@
   const DEFAULT_MODEL = 'opus';
   const SUPPORT_HINT_KEY = 'studio-support-hint-shown';
   const DRAFT_KEY = 'studio-draft';
+  // Mit dieser letzten Zeile kennzeichnet die KI einen Ablaufplan, der auf die Freigabe wartet.
+  const PLAN_MARK = '<<ABLAUFPLAN>>';
   const REPO_URL = 'https://github.com/normannormalmann/Claude-Motionreel-Generator-CMG';
   const COFFEE_URL = 'https://buymeacoffee.com/normanschou';
   const ENGINES = {
@@ -39,7 +41,7 @@
   const state = {
     next: 0, busy: false, startedAt: 0, wake: null, videoSignature: '', knownVideos: null,
     loginTimer: null, loginEngine: 'claude', runEngine: null, assets: [], update: null, updating: false,
-    chatGeneration: 0, searchTimer: null, epoch: null,
+    chatGeneration: 0, searchTimer: null, epoch: null, voice: null, voiceWantsGoogle: false,
   };
 
   const engineOf = (model) => (model.startsWith('codex') ? 'codex' : 'claude');
@@ -132,10 +134,15 @@
       element = document.createElement('div');
       element.className = 'msg msg-user';
       element.textContent = item.text;
+      removePlanActions(); // Die Person hat geantwortet: Ältere Pläne warten nicht mehr auf die Freigabe.
     } else if (item.kind === 'assistant') {
       element = document.createElement('div');
       element.className = 'msg msg-assistant';
-      element.innerHTML = renderMarkdown(item.text);
+      element.innerHTML = renderMarkdown(item.text.split(PLAN_MARK).join('').trim());
+      if (item.text.includes(PLAN_MARK)) {
+        removePlanActions();
+        element.append(planActions());
+      }
     } else if (item.kind === 'note') {
       element = document.createElement('div');
       element.className = 'step step-note';
@@ -169,6 +176,28 @@
     const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 120;
     messages.append(element);
     if (nearBottom || item.kind === 'user') messages.scrollTop = messages.scrollHeight;
+  }
+
+  function removePlanActions() {
+    document.querySelectorAll('.plan-actions').forEach((actions) => actions.remove());
+  }
+
+  // Knopf unter einem Ablaufplan: Freigeben startet die Umsetzung; Änderungen schreibt man einfach ins Eingabefeld.
+  function planActions() {
+    const actions = document.createElement('div');
+    actions.className = 'plan-actions';
+    const approve = document.createElement('button');
+    approve.type = 'button';
+    approve.className = 'primary small';
+    approve.textContent = t('Plan freigeben');
+    approve.addEventListener('click', () => {
+      if (state.busy) { toast(t('Es läuft gerade noch ein Auftrag.')); return; }
+      sendMessage(t('Der Ablaufplan passt. Bitte setze ihn jetzt um und erstelle die Vorschau.'));
+    });
+    const hint = document.createElement('span');
+    hint.textContent = t('Oder schreibe unten, was sich ändern soll.');
+    actions.append(approve, hint);
+    return actions;
   }
 
   function setBusy(busy) {
@@ -543,6 +572,54 @@
     }
   }
 
+  // ------------------------------------------------------------ Sprecherstimme
+
+  function showVoice(status) {
+    state.voice = status;
+    $('voice-service').value = status.service;
+    $('voice-key-box').hidden = status.service !== 'google' && !state.voiceWantsGoogle;
+    $('voice-key-remove').hidden = status.key_source !== 'studio';
+    const texts = {
+      studio: t('Ein Google-Schlüssel ist hinterlegt.'),
+      system: t('Der Google-Schlüssel kommt aus den Einstellungen deines Computers (GEMINI_API_KEY).'),
+    };
+    $('voice-status').textContent = texts[status.key_source] || '';
+  }
+
+  async function loadVoice() {
+    try { showVoice(await api('/api/voice')); } catch (error) { /* Die Einstellung ist optional. */ }
+  }
+
+  async function saveVoice(changes, message) {
+    try {
+      state.voiceWantsGoogle = false;
+      showVoice(await postJson('/api/voice', changes));
+      $('voice-key').value = '';
+      toast(message);
+    } catch (error) {
+      toast(error.message);
+      if (state.voice) showVoice(state.voice);
+    }
+  }
+
+  function chooseVoiceService() {
+    const service = $('voice-service').value;
+    // Google ohne Schlüssel: erst das Eingabefeld zeigen, gespeichert wird mit dem Schlüssel.
+    if (service === 'google' && state.voice && !state.voice.has_key) {
+      state.voiceWantsGoogle = true;
+      $('voice-key-box').hidden = false;
+      $('voice-key').focus();
+      return;
+    }
+    saveVoice({ service }, t('Sprecherstimme gespeichert.'));
+  }
+
+  function saveVoiceKey() {
+    const key = $('voice-key').value.trim();
+    if (!key) { toast(t('Bitte den Google-Schlüssel einfügen.')); return; }
+    saveVoice({ service: 'google', google_key: key }, t('Google-Schlüssel gespeichert.'));
+  }
+
   // ------------------------------------------------------------ Updates
 
   function openUpdateDialog() {
@@ -653,7 +730,11 @@
     window.addEventListener('drop', (event) => event.preventDefault());
 
     const info = $('info');
-    $('info-open').addEventListener('click', () => { info.hidden = false; $('info-close').focus(); });
+    $('info-open').addEventListener('click', () => { info.hidden = false; $('info-close').focus(); loadVoice(); });
+    $('voice-service').addEventListener('change', chooseVoiceService);
+    $('voice-key-save').addEventListener('click', saveVoiceKey);
+    $('voice-key-remove').addEventListener('click', () => saveVoice(
+      { service: 'edge', google_key: '' }, t('Google-Schlüssel entfernt. Die Sprecherstimme kommt jetzt von Microsoft.')));
     $('info-close').addEventListener('click', () => { info.hidden = true; });
     info.addEventListener('click', (event) => { if (event.target === info) info.hidden = true; });
     document.addEventListener('keydown', (event) => {

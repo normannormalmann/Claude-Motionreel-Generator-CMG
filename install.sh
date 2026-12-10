@@ -22,6 +22,9 @@ UPDATE_MODE="${CMG_UPDATE:-0}"
 MIN_PYTHON_MINOR=9
 PREFERRED_PYTHONS=(python3.13 python3.12 python3.11 python3.10 python3)
 PYTHON_PACKAGES=(playwright pillow numpy)
+# Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
+VOICE_PACKAGES=("edge-tts>=7.2" "google-genai>=2.25.0")
+TOOL_FILES=(selbsttest.py sprecher.py pruefen.py STUDIO-REGELN.md)
 LOG_FILE="${CMG_LOG_FILE:-${TMPDIR:-/tmp}/cmg-install.log}"
 
 OS_NAME=""
@@ -37,7 +40,7 @@ APP_DIR="$APP_DATA_DIR/app"
 CODEX_VERSION=""
 PINNED_PACKAGES=()
 VERSIONS_FILE=""
-APP_FILES=(studio_app.py claude_bridge.py engines.py conversations.py stop_studio.py updates.py update_runner.py platform_support.py media_files.py presets.py make_icon.py static/index.html static/app.css static/app.js static/i18n.js static/presets.js static/favicon.png static/apple-touch-icon.png)
+APP_FILES=(studio_app.py claude_bridge.py engines.py conversations.py stop_studio.py updates.py update_runner.py voice_settings.py platform_support.py media_files.py presets.py make_icon.py static/index.html static/app.css static/app.js static/i18n.js static/presets.js static/favicon.png static/apple-touch-icon.png)
 
 SCRIPT_DIR=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
@@ -396,6 +399,9 @@ install_render_tools() {
     warn "Die geprüften Paketversionen passen nicht zu diesem Python – installiere die neuesten passenden."
     "$VENV_PYTHON" -m pip install --disable-pip-version-check --upgrade "${PYTHON_PACKAGES[@]}"
   fi
+  if ! "$VENV_PYTHON" -m pip install --disable-pip-version-check "${VOICE_PACKAGES[@]}"; then
+    warn "Die Pakete für die Sprecherstimme ließen sich nicht installieren. Erklärvideos mit Sprecherstimme sind damit nicht möglich; alles andere funktioniert."
+  fi
   if is_update; then
     # Systembibliotheken für Chromium wurden bei der Erstinstallation eingerichtet (dafür bräuchte es sudo).
     "$VENV_PYTHON" -m playwright install chromium </dev/null
@@ -410,7 +416,11 @@ install_render_tools() {
 
 write_studio_files() {
   fetch_template BEISPIEL-PROMPTS.md "$STUDIO_DIR/BEISPIEL-PROMPTS.md"
-  fetch_template selbsttest.py "$STUDIO_DIR/tools/selbsttest.py"
+  # Werkzeuge und Regeln des Studios werden bei jedem Lauf erneuert.
+  local file
+  for file in "${TOOL_FILES[@]}"; do
+    fetch_template "$file" "$STUDIO_DIR/tools/$file"
+  done
 
   if [ -f "$STUDIO_DIR/CLAUDE.md" ]; then
     ok "CLAUDE.md vorhanden – bleibt unverändert"

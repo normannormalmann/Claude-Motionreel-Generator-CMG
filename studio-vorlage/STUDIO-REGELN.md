@@ -1,0 +1,83 @@
+# Regeln des Motion Studios
+
+Diese Datei gehört zum Motion Studio und wird bei jedem Update ersetzt. Eigene Regeln gehören in `CLAUDE.md`.
+Aufrufe unten immer mit dem Python aus `CLAUDE.md`.
+
+## Ablauf für jedes neue Video
+
+1. **Look festlegen.** Bevor du animierst: Farben als Hex-Werte, Schriften, Schriftgrößen, Abstände. Marken-Vorgaben der Person gehen vor.
+2. **Ablaufplan.** Bei Videos über 15 Sekunden und bei jedem Video mit Sprecherstimme zuerst nur den Plan schreiben, noch nichts rendern (siehe „Ablaufplan zur Freigabe“).
+3. **Bauen.** Eine HTML-Datei mit `window.seek(timeInSeconds)`.
+4. **Prüfen vor dem Rendern.** `tools/pruefen.py code <datei.html>` und `tools/pruefen.py bild <datei.html> --dauer <Sekunden>`. Jeden FEHLER beheben, Hinweise abwägen.
+5. **Vorschau rendern**, Kontaktübersicht ansehen, höchstens zwei Korrekturrunden.
+6. **Prüfen nach dem Rendern.** `tools/pruefen.py video <vorschau.mp4>`.
+
+`tools/pruefen.py bild` nimmt 960 × 540 an. Hat die Animation ein anderes Format, gib `--breite` und `--hoehe` an (z. B. 540 und 960 für Hochformat). Die Animation muss sich an die Größe des Browserfensters anpassen.
+
+## Ablaufplan zur Freigabe
+
+Der Plan ist eine kurze Liste, eine Zeile pro Szene: Zeit, Aussage, was zu sehen ist, wie es sich bewegt. Bei Sprecherstimme zusätzlich der vollständige Sprechertext. Schreibe als letzte Zeile der Antwort genau `<<ABLAUFPLAN>>` – das Studio zeigt der Person dann einen Knopf zur Freigabe. Beginne erst nach der Freigabe mit dem Bauen. Ändert die Person den Plan, zeige ihn erneut mit derselben letzten Zeile.
+
+Kein Plan nötig bei kurzen Videos ohne Sprecher, bei Änderungen an einem bestehenden Video und wenn die Person schreibt, dass du direkt loslegen sollst.
+
+## Bewegung
+
+- **Beschleunigung nach Rolle.** Auftritte bremsen weich ab (z. B. `cubic-bezier(0.16, 1, 0.3, 1)`). Abgänge beschleunigen (z. B. `cubic-bezier(0.7, 0, 0.84, 0)`). Kamerafahrten und Farbwechsel beginnen und enden weich. Nie dieselbe Kurve für alles.
+- **Abgänge sind kürzer** als Auftritte, etwa 40–50 % kürzer.
+- **Versetzte Einsätze.** Wörter 60–120 ms nacheinander, Listenpunkte 40–80 ms. Das nächste Element startet, wenn das vorige zu 30–50 % angekommen ist. Alles gleichzeitig wirkt billig, streng nacheinander wirkt hölzern.
+- **Angekommenes steht still.** Kein Dauerschweben, kein Pulsieren, kein Nachrutschen nach der Landung.
+- **Deckkraft und Farbe federn nie.** Überschwingen nur bei Position und Größe, und sparsam.
+- **Drei bis fünf Arten von Übergängen** pro Video, jede ausgelöst durch etwas im Bild. Nicht jede Szene gleich beginnen lassen.
+- **Lesezeit.** Text bleibt mindestens so lange stehen, wie man braucht, um ihn zweimal zu lesen.
+- **Sichere Zone.** Alles Wichtige in den inneren 90 % des Bildes, Text und Untertitel in den inneren 80 %.
+- **Schrift.** Höchstens zwei Schriftfamilien. Schriften lokal einbinden (Datei in `assets` oder Systemschrift), nie aus dem Internet laden.
+
+## Technik
+
+- Jeder Zeitpunkt entsteht allein aus `t`: keine Echtzeituhr, keine `setTimeout`/`setInterval`, keine CSS-`transition`, kein `Math.random()` ohne festen Seed, keine Abrufe aus dem Internet.
+- `seek(t)` setzt den ganzen Zustand neu. Derselbe Zeitpunkt sieht immer gleich aus, egal von wo man kommt.
+
+## Erklärvideos
+
+Ein Erklärvideo ist verständlich, wenn man es **ohne Bild** hört und **ohne Ton** sieht.
+
+- **Aufhänger im ersten Satz:** eine Frage, ein Problem oder eine überraschende Zahl. Keine Begrüßung, keine Ankündigung.
+- **Eine Einsicht pro Szene.** Was nicht zur Einsicht gehört, fliegt raus.
+- **Zeigen statt aufzählen.** Diagramme bauen sich Stück für Stück auf, während darüber gesprochen wird. Keine Textwände: höchstens sieben Wörter gleichzeitig im Bild, der Rest wird gesprochen.
+- **Starker Schluss jeder Szene:** ein Ergebnis oder die Frage, die die nächste Szene beantwortet.
+- **Am Ende:** die Kernaussage in einem Satz, dann die Handlungsaufforderung.
+- **Fakten** nur aus dem, was die Person liefert oder was sicher stimmt. Unsicheres nachfragen, nichts erfinden. Bei Zahlen die Quelle nennen.
+- Länge nach Inhalt: grob 2,3 Wörter pro Sekunde. 60 Sekunden sind etwa 130 Wörter.
+
+## Sprecherstimme und Untertitel
+
+Reihenfolge einhalten – **erst der Ton, dann die Animation**, denn die Bilder richten sich nach der Stimme:
+
+1. Sprechertext als `projekte/<Gespräch>/sprechertext.txt` schreiben:
+   ```
+   # Szene 1: Aufhänger
+   Ein Abschnitt hat ein bis vier kurze Sätze, höchstens 20 Wörter pro Satz.
+
+   Eine Leerzeile beginnt den nächsten Abschnitt. {CMG|C M G} zeigt im Untertitel „CMG“ und spricht „C M G“.
+   PAUSE: 600
+   ```
+   Schreibe fürs Ohr: aktive Verben, keine Klammern, keine Abkürzungen, Zahlen ausgeschrieben, wenn sie sonst falsch gelesen werden.
+2. `tools/sprecher.py pruefen projekte/<Gespräch>/sprechertext.txt` – Hinweise beheben.
+3. Der Sprechertext gehört in den Ablaufplan. Erst nach der Freigabe weiter.
+4. `tools/sprecher.py sprechen projekte/<Gespräch>/sprechertext.txt --out projekte/<Gespräch>/ton`
+   Das erzeugt `sprecher.wav`, `zeitleiste.json`, `zeitleiste.js` und `untertitel.srt`. Ohne `--dienst` gilt die Einstellung der Person im Studio. Andere Stimme: `--stimme <Name>` (Liste mit `tools/sprecher.py stimmen`), Englisch: `--sprache en-US`.
+5. Animation nach der Zeitleiste bauen. In der HTML-Datei `<script src="ton/zeitleiste.js"></script>` einbinden, dann:
+   - `ZEITLEISTE.dauer` ist die Länge des Videos (plus etwa eine Sekunde Ausklang).
+   - `sprechzeit('a3')` ist die Sekunde, in der Abschnitt a3 beginnt; `sprechzeit('a3', 'Wort')` die Sekunde eines Worts.
+   - Ein Bild erscheint kurz **vor** dem Wort, das es erklärt (etwa 0,1 s).
+   - Steht in der Zeitleiste `"wortzeiten": "geschaetzt"` (Google-Stimme), richte Bewegungen nur am Beginn von Abschnitten aus und halte Abschnitte kurz.
+   - Schreibe keine festen Sekunden in die Animation. Ändert sich ein Satz, ändern sich die Zeiten.
+6. Untertitel aus `ZEITLEISTE` einblenden, wenn die Person Untertitel möchte oder das Video für soziale Medien ist: höchstens zwei Zeilen, unten in der sicheren Zone, gut lesbar auf jedem Hintergrund.
+7. Stumm rendern, dann den Ton unterlegen:
+   `tools/sprecher.py mischen <stumm.mp4> --ton projekte/<Gespräch>/ton --out exports/<Gespräch>/<name>_vorschau.mp4`
+   Mit Musik zusätzlich `--musik assets/<datei>`; sie wird leise unter die Stimme gelegt. Die Lautstärke wird einheitlich eingestellt.
+8. Kopiere `untertitel.srt` neben das fertige Video.
+
+Ändert die Person einen Satz: Sprechertext ändern, Schritt 4 wiederholen (nur der geänderte Abschnitt wird neu erzeugt), neu rendern.
+
+Meldet `tools/sprecher.py` einen FEHLER (kein Internet, fehlender oder abgelehnter Google-Schlüssel, Tageslimit), gib die Meldung in einfachen Worten weiter und biete an, den anderen Dienst zu verwenden. Bewerte den Klang nicht selbst – bitte die Person, die Vorschau anzuhören.

@@ -27,6 +27,7 @@ import engines  # noqa: E402
 import media_files  # noqa: E402
 import studio_app  # noqa: E402
 import updates  # noqa: E402
+import voice_settings  # noqa: E402
 from claude_bridge import StudioBridge, conversation_folder_name  # noqa: E402
 from engines import describe_codex_item, describe_tool, resolve_model, unwrap_shell  # noqa: E402
 
@@ -192,6 +193,9 @@ class ServerTestCase(unittest.TestCase):
         self.server.updates = updates.UpdateChecker(
             studio_app.APP_DIR, self.data, self.studio, fetch=lambda: (self.remote_manifest, "a" * 40),
             launch=lambda args, log: self.launched.append(args))
+        # Unabhängig davon, ob auf diesem Rechner ein Google-Schlüssel eingerichtet ist.
+        self.server.voice = voice_settings.VoiceSettings(self.data, system_environment={})
+        self.server.bridge.extra_environment = self.server.voice.environment
         self.port = self.server.server_address[1]
         self.cookie = "{}={}".format(studio_app.COOKIE_NAME, self.server.session_token)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -514,6 +518,39 @@ class ChatTests(ServerTestCase):
             state = json.loads(self.request("GET", "/api/state?from=0")[1])
         self.assertEqual((state["items"], state["next"]), ([], 0))
 
+    def test_voice_settings_are_saved_and_reach_the_ai_without_exposing_the_key(self):
+        key = "AIza" + "y" * 35
+        self.assertEqual(json.loads(self.request("GET", "/api/voice")[1]),
+                         {"service": "edge", "has_key": False, "key_source": None})
+        status, data, _ = self.request("POST", "/api/voice", body={"service": "google"})
+        self.assertEqual(status, 400)
+        self.assertIn("API-Schlüssel", json.loads(data)["error"])
+        status, data, _ = self.request("POST", "/api/voice", body={"service": "google", "google_key": "falsch"})
+        self.assertEqual(status, 400)
+        status, data, _ = self.request("POST", "/api/voice", body={"service": "google", "google_key": key})
+        self.assertEqual((status, json.loads(data)), (200, {"service": "google", "has_key": True,
+                                                              "key_source": "studio"}))
+        self.assertNotIn(key.encode(), self.request("GET", "/api/voice")[1])
+        self.request("POST", "/api/chat", body={"message": "Zeig die umgebung"})
+        items = self.wait_until_idle()
+        self.assertIn("dienst=google schluessel={}".format(len(key)), [i.get("text") for i in items])
+        # Der Schlüssel steht weder im Verlauf noch in der Antwort an den Browser.
+        self.assertNotIn(key, (self.data / "chat.json").read_text(encoding="utf-8"))
+
+    def test_voice_settings_need_a_session(self):
+        self.assertEqual(self.request("GET", "/api/voice", session=False)[0], 403)
+        self.assertEqual(self.request("POST", "/api/voice", session=False)[0], 403)
+        headers = {"Cookie": self.cookie}  # ohne den eigenen Kopf-Eintrag, wie von einer fremden Seite
+        self.assertEqual(self.request("POST", "/api/voice", headers=headers, session=False)[0], 403)
+        self.assertEqual(self.server.voice.status()["service"], "edge")
+
+    def test_ai_is_pointed_to_the_studio_rules(self):
+        prompt = engines.system_prompt("2026-10-20_1412_Intro")
+        self.assertIn("tools/STUDIO-REGELN.md", prompt)
+        self.assertIn("<<ABLAUFPLAN>>", prompt)
+        self.assertIn("<<ABLAUFPLAN>>", (ROOT / "studio-vorlage" / "STUDIO-REGELN.md").read_text(encoding="utf-8"))
+        self.assertIn("<<ABLAUFPLAN>>", (ROOT / "studio-app" / "static" / "app.js").read_text(encoding="utf-8"))
+
     def test_other_tabs_notice_a_conversation_switch(self):
         _, data, _ = self.request("GET", "/api/state?from=0")
         epoch = json.loads(data)["epoch"]
@@ -711,7 +748,7 @@ class BrowserTests(ServerTestCase):
                 self.assertIn("Creates fake.mp4", page.locator("#messages").inner_text())
                 page.locator("#prompt").fill("Unfinished draft")
                 page.get_by_role("button", name="Info").click()
-                self.assertIn("disclaimer", page.locator("#info [data-i18n-html]").inner_text())
+                self.assertIn("disclaimer", page.locator("#info [data-i18n-html='disclaimer']").inner_text())
                 page.select_option("#lang", "de")
                 page.locator("#new-project").filter(has_text="Neues Gespräch").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(page.locator("html").get_attribute("lang"), "de")
@@ -724,6 +761,71 @@ class BrowserTests(ServerTestCase):
                 self.assertEqual(page.locator("#prompt").input_value(), "")
             finally:
                 browser.close()
+
+    def test_plan_is_approved_with_one_click(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.locator("#prompt").fill("Zeig mir den ablaufplan")
+                page.get_by_role("button", name="Senden").click()
+                approve = page.get_by_role("button", name="Plan freigeben")
+                approve.wait_for(timeout=WAIT_SECONDS * 1000)
+                # Die Kennzeichnung selbst ist für die Person unsichtbar.
+                self.assertNotIn("ABLAUFPLAN", page.locator("#messages").inner_text())
+                page.locator(".done-note").wait_for(timeout=WAIT_SECONDS * 1000)
+                approve.click()
+                page.locator(".msg-user").filter(has_text="Der Ablaufplan passt").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator(".plan-actions").count(), 0)
+                # Nach dem Neuladen wartet der alte Plan nicht noch einmal auf die Freigabe.
+                page.locator(".done-note").nth(1).wait_for(timeout=WAIT_SECONDS * 1000)
+                page.reload()
+                page.locator(".msg-user").filter(has_text="Der Ablaufplan passt").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator(".plan-actions").count(), 0)
+            finally:
+                browser.close()
+
+    def test_google_voice_is_set_up_in_the_info_dialog(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        key = "AIza" + "z" * 35
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.get_by_role("button", name="Info").click()
+                self.assertFalse(page.locator("#voice-key-box").is_visible())
+                page.select_option("#voice-service", "google")
+                page.locator("#voice-key").wait_for(timeout=WAIT_SECONDS * 1000)
+                # Ohne Schlüssel bleibt es beim kostenlosen Dienst.
+                self.assertEqual(self.server.voice.status()["service"], "edge")
+                page.locator("#voice-key").fill(key)
+                page.locator("#voice-key-save").click()
+                page.locator("#voice-status").filter(has_text="hinterlegt").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(self.server.voice.status(), {"service": "google", "has_key": True,
+                                                              "key_source": "studio"})
+                self.assertEqual(page.locator("#voice-key").input_value(), "")
+                self.assertNotIn(key, page.content())
+                page.locator("#voice-key-remove").click()
+                page.locator("#voice-key-remove").wait_for(state="hidden", timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(self.server.voice.status()["service"], "edge")
+                self.assertEqual(page.locator("#voice-service").input_value(), "edge")
+            finally:
+                browser.close()
+
+    def test_every_builtin_template_has_an_english_version(self):
+        import presets
+        translations = (ROOT / "studio-app" / "static" / "i18n.js").read_text(encoding="utf-8")
+        for preset in presets.BUILTIN_PRESETS:
+            self.assertIn("'{}': {{".format(preset["id"]), translations)
 
     def test_support_hint_appears_only_after_first_video(self):
         try:

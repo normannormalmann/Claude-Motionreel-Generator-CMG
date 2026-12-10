@@ -57,6 +57,31 @@
     'Bitte öffne das Studio erneut über das Symbol „Motion Studio“.':
       'Please open the studio again using the “Motion Studio” icon.',
     'Unbekannter Fehler': 'Unknown error',
+    'Sprecherstimme': 'Narrator voice',
+    'Für Erklärvideos mit gesprochenem Text. Der Sprechertext wird dafür an den gewählten Dienst gesendet.':
+      'For explainer videos with narration. The narration text is sent to the selected service.',
+    'Dienst': 'Service',
+    'Microsoft (kostenlos)': 'Microsoft (free)',
+    'Google Gemini (eigener Schlüssel)': 'Google Gemini (your own key)',
+    'Google-API-Schlüssel': 'Google API key',
+    'Schlüssel entfernen': 'Remove key',
+    'Ein Google-Schlüssel ist hinterlegt.': 'A Google key is stored.',
+    'Der Google-Schlüssel kommt aus den Einstellungen deines Computers (GEMINI_API_KEY).':
+      'The Google key comes from your computer’s settings (GEMINI_API_KEY).',
+    'Sprecherstimme gespeichert.': 'Narrator voice saved.',
+    'Bitte den Google-Schlüssel einfügen.': 'Please paste the Google key.',
+    'Google-Schlüssel gespeichert.': 'Google key saved.',
+    'Google-Schlüssel entfernt. Die Sprecherstimme kommt jetzt von Microsoft.':
+      'Google key removed. The narrator voice now comes from Microsoft.',
+    'Das sieht nicht nach einem Google-Schlüssel aus. Bitte den Schlüssel vollständig und ohne Leerzeichen einfügen.':
+      'That does not look like a Google key. Please paste the complete key without spaces.',
+    'Unbekannter Dienst für die Sprecherstimme.': 'Unknown service for the narrator voice.',
+    'Für die Google-Stimme wird ein API-Schlüssel gebraucht. Bitte zuerst den Schlüssel eintragen.':
+      'The Google voice needs an API key. Please enter the key first.',
+    'Plan freigeben': 'Approve plan',
+    'Der Ablaufplan passt. Bitte setze ihn jetzt um und erstelle die Vorschau.':
+      'The plan looks good. Please build it now and create the preview.',
+    'Oder schreibe unten, was sich ändern soll.': 'Or write below what should change.',
     'Die Sprache lässt sich nicht umstellen, weil der Browser keine Einstellungen speichert.':
       'The language cannot be changed because the browser does not store settings.',
 
@@ -267,6 +292,7 @@
   const EN_HTML = {
     'presets-file': 'Your own templates are saved as <code>presets.json</code> in the studio folder.',
     'placeholder-tip': 'Tip: Write placeholders in square brackets, e.g. <code>[Product]</code>. When you use the template, the studio asks for them in a form.',
+    'voice-key-help': 'You can get the key in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>. It stays on this computer. Google bills usage through your account.',
     'disclaimer': 'Use at your own risk: Claude works autonomously on your computer, and AI results can be wrong. Details in the <a href="https://github.com/normannormalmann/Claude-Motionreel-Generator-CMG/blob/main/README.en.md#disclaimer" target="_blank" rel="noopener noreferrer">disclaimer</a>.',
   };
 
@@ -303,6 +329,38 @@
       name: 'Change a scene',
       text: 'Only revise the second scene:\nThe text should stay on screen 0.5 seconds longer.\n'
         + 'Reduce the overshoot of the letters.\nThen create a new preview.',
+    },
+    'builtin-erklaervideo': {
+      name: 'Explainer video',
+      text: 'Create an explainer video about [Topic].\n\n'
+        + 'Target audience: [Audience]\nKey message: [What should stick?]\n'
+        + 'Length: about 60 seconds, with narrator voice and subtitles.\n\n'
+        + 'Start with a hook, explain one insight per scene and end with the key message.\n'
+        + 'Show me the plan with the narration text first. Create the preview only after I approve it.',
+    },
+    'builtin-erklaervideo-material': {
+      name: 'Explainer from material',
+      text: 'Create an explainer video from this material:\n[Paste text or name a file in assets]\n\n'
+        + 'Target audience: [Audience]\nLength: about 90 seconds, with narrator voice and subtitles.\n\n'
+        + 'Use only facts from the material and do not invent anything. Pick the three most important points.\n'
+        + 'Show me the plan with the narration text first. Create the preview only after I approve it.',
+    },
+    'builtin-daten': {
+      name: 'Data story',
+      text: 'Create a data story as a video, about 30 seconds, without narration.\n\n'
+        + 'Data: [Paste numbers or name a file in assets]\nMessage: [What do the numbers show?]\n'
+        + 'Source: [Source]\n\n'
+        + 'Build the chart step by step, so each step makes one statement.\n'
+        + 'Label the axes, highlight the most important number in large type and show the source in small type at the end.\n'
+        + 'Use only the numbers I gave you.',
+    },
+    'builtin-anleitung': {
+      name: 'Step-by-step guide',
+      text: 'Create a step-by-step guide as a video: [What can people do afterwards?]\n\n'
+        + 'Steps:\n[One step per line]\n\n'
+        + 'With narrator voice and subtitles. One scene per step with the step number and a progress indicator.\n'
+        + 'End with an overview of all steps.\n'
+        + 'Show me the plan with the narration text first. Create the preview only after I approve it.',
     },
     'builtin-musik': {
       name: 'Add music',

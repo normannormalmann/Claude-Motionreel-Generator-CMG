@@ -141,6 +141,27 @@ Du kannst auch mitten im Gespräch wechseln. Der neue Dienst kennt den bisherige
 
 ---
 
+## Erklärvideos mit Sprecherstimme
+
+Das Studio kann Erklärvideos mit gesprochenem Text und Untertiteln erstellen. Wähle dafür die Vorlage **„Erklärvideo“**, **„Erklärvideo aus Material“** oder **„Schritt-für-Schritt-Anleitung“**.
+
+1. Die KI zeigt dir zuerst einen **Ablaufplan** mit dem vollständigen Sprechertext.
+2. Mit **„Plan freigeben“** startest du die Umsetzung. Soll sich etwas ändern, schreibe es einfach ins Eingabefeld.
+3. Die KI erzeugt den Sprecherton, richtet die Bilder nach der Stimme aus und legt neben das Video eine Untertitel-Datei (`.srt`).
+
+Welche Stimme spricht, stellst du unter **„Info“ → „Sprecherstimme“** ein:
+
+| Dienst | Kosten | Hinweis |
+|---|---|---|
+| **Microsoft** (Standard) | kostenlos | Braucht keine Anmeldung. Nutzt einen inoffiziellen Zugang zu Microsofts Sprachausgabe, der sich ändern oder wegfallen kann. |
+| **Google Gemini** | Google berechnet die Nutzung über dein Konto | Braucht einen API-Schlüssel aus [Google AI Studio](https://aistudio.google.com/apikey). Du trägst ihn im Studio ein. |
+
+> **Gut zu wissen:** Der Sprechertext wird zur Sprachausgabe an den gewählten Dienst gesendet. Der Google-Schlüssel bleibt auf deinem Rechner. Die KI im Studio kann ihn verwenden, so wie sie auch sonst mit deinen Rechten arbeitet.
+
+Ändert sich ein Satz, wird nur dieser Abschnitt neu gesprochen.
+
+---
+
 ## Sprache
 
 Das Studio gibt es auf **Deutsch** und **Englisch**. Es richtet sich nach der Sprache deines Browsers. Umstellen kannst du sie im Studio unter **„Info“ → „Sprache“**. Die KI antwortet dann ebenfalls in dieser Sprache.
@@ -164,7 +185,7 @@ Jede neue Version wird vorher automatisch unter Windows, macOS und Linux geteste
 
 ## Vorlagen
 
-Unter dem Eingabefeld findest du fertige Vorlagen wie **„Showreel“**, **„Produktfilm“** oder **„Instagram-Reel“**. Du kannst auch eigene anlegen:
+Unter dem Eingabefeld findest du fertige Vorlagen wie **„Showreel“**, **„Produktfilm“**, **„Erklärvideo“**, **„Daten-Story“** oder **„Instagram-Reel“**. Du kannst auch eigene anlegen:
 
 - **Speichern:** Schreib einen Auftrag und klicke auf **„＋ Als Vorlage speichern“**.
 - **Platzhalter:** Begriffe in eckigen Klammern wie `[Produkt]` oder `[Zielgruppe]` fragt das Studio beim Verwenden in einem kleinen Formular ab.
@@ -187,6 +208,7 @@ Eigene Vorlagen liegen als `presets.json` im Studio-Ordner. So sind sie in deine
 | **Codex** (optional) | Damit kannst du statt Claude auch ChatGPT verwenden. Wird über Node.js installiert. |
 | **Motion Studio** | Die Oberfläche im Browser, über die du mit der KI arbeitest |
 | **Python** mit Playwright, Pillow und NumPy | Steuert das Rendern der Einzelbilder |
+| **edge-tts** und **google-genai** (Python-Pakete) | Sprecherstimme für Erklärvideos (Microsoft bzw. Google) |
 | **Chromium** (über Playwright) | Ein unsichtbarer Browser, der die Animation abfotografiert |
 | **FFmpeg** | Setzt die Einzelbilder zu einer MP4-Datei zusammen |
 | **Node.js** | Hilfswerkzeug für Claude (optional) |

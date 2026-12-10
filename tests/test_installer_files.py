@@ -29,6 +29,13 @@ class InstallerFileTests(unittest.TestCase):
     def test_unix_installer_ships_every_app_file(self):
         self.assertEqual(listed_files("install.sh", r"^APP_FILES=\((.*)\)$", None), app_files())
 
+    def test_installers_ship_every_studio_tool(self):
+        # CLAUDE.md und BEISPIEL-PROMPTS.md landen im Studio-Ordner selbst und werden eigens behandelt.
+        tools = {path.name for path in (ROOT / "studio-vorlage").iterdir()
+                 if path.is_file() and path.name not in ("CLAUDE.md", "BEISPIEL-PROMPTS.md")}
+        self.assertEqual(listed_files("install.ps1", r"^\$ToolFiles = @\((.*)\)$", ","), tools)
+        self.assertEqual(listed_files("install.sh", r"^TOOL_FILES=\((.*)\)$", None), tools)
+
     def test_page_only_loads_scripts_that_exist(self):
         page = (APP_DIR / "static" / "index.html").read_text(encoding="utf-8")
         scripts = re.findall(r'<script src="/static/([^"]+)"', page)

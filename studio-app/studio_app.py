@@ -32,6 +32,7 @@ from conversations import ConversationNotFoundError  # noqa: E402
 from engines import ENGINES, answer_language  # noqa: E402
 from presets import PresetError, PresetStore  # noqa: E402
 from updates import UpdateChecker, UpdateUnavailableError  # noqa: E402
+from voice_settings import VoiceSettings, VoiceSettingsError  # noqa: E402
 
 IDLE_SHUTDOWN_SECONDS = 180
 UPDATE_SHUTDOWN_DELAY_SECONDS = 1.0
@@ -75,6 +76,8 @@ class StudioServer(ThreadingHTTPServer):
         self.studio_dir = Path(studio_dir)
         self.presets = PresetStore(studio_dir)
         self.updates = UpdateChecker(APP_DIR, bridge.data_dir, studio_dir)
+        self.voice = VoiceSettings(bridge.data_dir)
+        bridge.extra_environment = self.voice.environment
         self.updating = False
         # Schützt "Auftrag starten" und "Update starten" gegeneinander.
         self.job_lock = threading.Lock()
@@ -196,6 +199,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             "/api/presets": lambda: self._send_json({"presets": self.server.presets.list_all()}),
             "/api/presets/export": self._export_presets,
             "/api/update": lambda: self._send_json(self.server.updates.status(force="force" in query)),
+            "/api/voice": lambda: self._send_json(self.server.voice.status()),
             "/api/conversations": lambda: self._send_json({
                 "conversations": self.server.bridge.list_conversations((query.get("q") or [""])[0][:200])}),
         }
@@ -226,7 +230,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                                     "erneut starten.".format(error.engine.label))
         except UnknownEngineError:
             return self._send_error(HTTPStatus.BAD_REQUEST, "Unbekannter Dienst.")
-        except PresetError as error:
+        except (PresetError, VoiceSettingsError) as error:
             return self._send_error(HTTPStatus.BAD_REQUEST, str(error))
 
     @staticmethod
@@ -241,6 +245,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self._preset_action(path)
         if path == "/api/update/start":
             return self._start_update()
+        if path == "/api/voice":
+            data = self._read_json()
+            return self._send_json(self.server.voice.update(data.get("service"), data.get("google_key")))
         if path == "/api/conversations/open":
             try:
                 bridge.open_conversation(str(self._read_json().get("id", "")))

@@ -1,6 +1,7 @@
 """Simuliert die Claude-Code-CLI für Tests (stream-json-Ausgabe, auth-Befehle)."""
 
 import json
+import os
 import re
 import sys
 import time
@@ -32,6 +33,15 @@ def main():
     emit({"type": "system", "subtype": "init", "session_id": SESSION_ID})
     if "langsam" in message:
         time.sleep(30)
+    if "umgebung" in message:
+        # Zeigt, was das Studio der KI an Einstellungen mitgibt (vom Schlüssel nur die Länge).
+        emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "dienst={} schluessel={}".format(
+            os.environ.get("CMG_TTS_DIENST"), len(os.environ.get("GEMINI_API_KEY", "")))}]}})
+    if "ablaufplan" in message:
+        emit({"type": "assistant", "message": {"content": [
+            {"type": "text", "text": "- Szene 1: Aufhänger\n- Szene 2: Schluss\n\n<<ABLAUFPLAN>>"}]}})
+        emit({"type": "result", "subtype": "success", "is_error": False, "result": "ok", "session_id": SESSION_ID})
+        return 0
     emit({"type": "assistant", "message": {"content": [
         {"type": "text", "text": "Verstanden: **{}** (resume={})".format(message.strip()[:40], "ja" if resumed else "nein")},
         {"type": "tool_use", "name": "Write", "input": {"file_path": "exports/{}/fake.mp4".format(folder)}},

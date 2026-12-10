@@ -10,6 +10,9 @@
 - Playwright mit Chromium ist installiert.
 - FFmpeg steht über PATH zur Verfügung.
 - `tools/selbsttest.py` prüft die komplette Render-Kette (Playwright → Bilder → FFmpeg → MP4).
+- `tools/STUDIO-REGELN.md` beschreibt den Ablauf für neue Videos, die Regeln für Bewegung und Erklärvideos. Lies sie vor jedem neuen Video.
+- `tools/pruefen.py` prüft Animation und Video auf typische Fehler.
+- `tools/sprecher.py` erzeugt Sprecherstimme, Zeitleiste und Untertitel für Erklärvideos.
 
 ## Technischer Aufbau
 - Erstelle Animationen zunächst mit HTML, CSS und JavaScript.
@@ -35,6 +38,7 @@
 - Keine unmotivierten Partikel, Glows oder Übergänge.
 
 ## Qualitätsprüfung
+- Prüfe vor dem Rendern mit `tools/pruefen.py code` und `tools/pruefen.py bild`, danach mit `tools/pruefen.py video`.
 - Erstelle nach jedem Entwurf eine Kontaktübersicht.
 - Prüfe Überlagerungen, abgeschnittene Texte und leere Frames.
 - Prüfe besonders die Übergänge zwischen Szenen.
