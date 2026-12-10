@@ -302,10 +302,11 @@ def render(args):
         raise RenderError("{} wurde nicht gefunden.".format(args.datei))
     check_output(output)
     check_format(args.breite, args.hoehe, args.fps)
+    # Erst die Angaben des Aufrufs prüfen, dann die Umgebung: So nennt die Meldung, was sich sofort beheben lässt.
+    voice_seconds, subtitles = sound_files(args)
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RenderError("ffmpeg wurde nicht gefunden.")
-    voice_seconds, subtitles = sound_files(args)
     output.parent.mkdir(parents=True, exist_ok=True)
     remove_stale_temp()
     work = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX))
