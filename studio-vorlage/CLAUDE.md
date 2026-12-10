@@ -6,12 +6,13 @@
 - Python: `{{PYTHON}}`
   - Diesen Pfad direkt aufrufen (in Anführungszeichen); die Umgebung muss nicht aktiviert werden.
   - Sie liegt bewusst außerhalb des Studio-Ordners, damit Cloud-Synchronisierung (OneDrive/iCloud) nicht stört. Lege im Studio-Ordner keine eigene .venv an.
-- Temporäre Einzelbilder möglichst im System-Temp-Ordner ablegen und nach dem Export löschen, damit sie nicht synchronisiert werden.
+- Einzelbilder legt `tools/rendern.py` selbst außerhalb des Studio-Ordners ab und löscht sie nach dem Export, damit sie nicht synchronisiert werden.
 - Playwright mit Chromium ist installiert.
 - FFmpeg steht über PATH zur Verfügung.
 - `tools/selbsttest.py` prüft die komplette Render-Kette (Playwright → Bilder → FFmpeg → MP4).
 - `tools/STUDIO-REGELN.md` beschreibt den Ablauf für neue Videos, die Regeln für Bewegung und Erklärvideos. Lies sie vor jedem neuen Video.
 - `tools/pruefen.py` prüft Animation und Video auf typische Fehler.
+- `tools/rendern.py` rendert eine Animation zu MP4 samt Kontaktübersicht. Rendere immer damit, schreibe kein eigenes Render-Skript.
 - `tools/sprecher.py` erzeugt Sprecherstimme, Zeitleiste und Untertitel für Erklärvideos.
 
 ## Technischer Aufbau
@@ -28,7 +29,6 @@
 - Die finale Version in voller Auflösung nur, wenn die Person ausdrücklich darum bittet. Biete sie am Ende an.
 - MP4 mit H.264 und Pixelformat yuv420p exportieren.
 - Im Motion Studio hat jedes Gespräch einen eigenen Ordner, den das Studio mit jedem Auftrag nennt: Ergebnisse in `exports/<Gespräch>/`, Quelldateien in `projekte/<Gespräch>/`. Ohne diese Angabe gehören Ergebnisse in `exports`.
-- Temporäre Einzelbilder getrennt von Quelldateien und Ergebnissen speichern.
 - Eigene Medien (Musik, Logos, Bilder) liegen im Ordner assets.
 
 ## Gestaltung
@@ -39,7 +39,7 @@
 
 ## Qualitätsprüfung
 - Prüfe vor dem Rendern mit `tools/pruefen.py code` und `tools/pruefen.py bild`, danach mit `tools/pruefen.py video`.
-- Erstelle nach jedem Entwurf eine Kontaktübersicht.
+- Sieh dir nach jedem Entwurf die Kontaktübersicht an, die `tools/rendern.py` neben das Video legt.
 - Prüfe Überlagerungen, abgeschnittene Texte und leere Frames.
 - Prüfe besonders die Übergänge zwischen Szenen.
 - Benenne konkrete Fehler und korrigiere sie.

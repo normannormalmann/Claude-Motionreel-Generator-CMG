@@ -24,12 +24,12 @@ class VoiceSettingsTests(unittest.TestCase):
         self.settings = VoiceSettings(self.dir, system_environment={})
 
     def test_default_is_the_free_service_without_key(self):
-        self.assertEqual(self.settings.status(), {"service": "edge", "language": "", "has_key": False, "key_source": None})
+        self.assertEqual(self.settings.status(), {"service": "edge", "language": "", "voice": "", "has_key": False, "key_source": None})
         self.assertEqual(self.settings.environment(), {"CMG_TTS_DIENST": "edge"})
 
     def test_key_is_stored_but_never_reported(self):
         status = self.settings.update(service="google", google_key="  " + KEY + "\n")
-        self.assertEqual(status, {"service": "google", "language": "", "has_key": True, "key_source": "studio"})
+        self.assertEqual(status, {"service": "google", "language": "", "voice": "", "has_key": True, "key_source": "studio"})
         self.assertNotIn(KEY, json.dumps(status))
         self.assertEqual(self.settings.environment(), {"CMG_TTS_DIENST": "google", "GEMINI_API_KEY": KEY})
         # Ein neu gestartetes Studio liest dieselbe Datei.
@@ -65,7 +65,7 @@ class VoiceSettingsTests(unittest.TestCase):
         with self.assertRaises(VoiceSettingsError):
             self.settings.update(google_key="")
         status = self.settings.update(service="edge", google_key="")
-        self.assertEqual(status, {"service": "edge", "language": "", "has_key": False, "key_source": None})
+        self.assertEqual(status, {"service": "edge", "language": "", "voice": "", "has_key": False, "key_source": None})
         self.assertNotIn(KEY, (self.dir / "voice.json").read_text(encoding="utf-8"))
 
     def test_language_is_stored_and_passed_to_the_tools(self):
@@ -85,9 +85,27 @@ class VoiceSettingsTests(unittest.TestCase):
 
     def test_damaged_file_falls_back_to_defaults(self):
         (self.dir / "voice.json").write_text('{"service": "x", "google_key": ["a"]}', encoding="utf-8")
-        self.assertEqual(self.settings.status(), {"service": "edge", "language": "", "has_key": False, "key_source": None})
+        self.assertEqual(self.settings.status(), {"service": "edge", "language": "", "voice": "", "has_key": False, "key_source": None})
         (self.dir / "voice.json").write_text("kein json", encoding="utf-8")
         self.assertEqual(self.settings.status()["service"], "edge")
+
+
+    def test_voice_is_stored_passed_on_and_reset_with_service_or_language(self):
+        self.assertEqual(self.settings.update(voice="de-DE-ConradNeural")["voice"], "de-DE-ConradNeural")
+        self.assertEqual(self.settings.environment()["CMG_TTS_STIMME"], "de-DE-ConradNeural")
+        self.assertEqual(self.settings.update(language="en-US")["voice"], "", "Stimmen gehören zu einer Sprache")
+        self.settings.update(voice="en-US-GuyNeural")
+        self.assertEqual(self.settings.update(language="en-US")["voice"], "en-US-GuyNeural", "gleiche Sprache")
+        self.assertEqual(self.settings.update(service="google", google_key=KEY)["voice"], "")
+        self.assertNotIn("CMG_TTS_STIMME", self.settings.environment())
+        self.assertEqual(self.settings.update(service="google", voice="Kore")["voice"], "Kore")
+        self.assertEqual(self.settings.update(voice="")["voice"], "")
+
+    def test_voice_names_with_odd_characters_are_rejected(self):
+        for wrong in ("--out", "a b", "x;rm", "ä", "a" * 81, 5):
+            with self.assertRaises(VoiceSettingsError):
+                self.settings.update(voice=wrong)
+        self.assertEqual(self.settings.status()["voice"], "")
 
 
 if __name__ == "__main__":

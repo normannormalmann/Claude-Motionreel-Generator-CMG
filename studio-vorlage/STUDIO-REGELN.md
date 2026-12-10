@@ -9,10 +9,24 @@ Aufrufe unten immer mit dem Python aus `CLAUDE.md`.
 2. **Ablaufplan.** Bei Videos über 15 Sekunden und bei jedem Video mit Sprecherstimme zuerst nur den Plan schreiben, noch nichts rendern (siehe „Ablaufplan zur Freigabe“).
 3. **Bauen.** Eine HTML-Datei mit `window.seek(timeInSeconds)`.
 4. **Prüfen vor dem Rendern.** `tools/pruefen.py code <datei.html>` und `tools/pruefen.py bild <datei.html> --dauer <Sekunden>`. Jeden FEHLER beheben, Hinweise abwägen.
-5. **Vorschau rendern**, Kontaktübersicht ansehen, höchstens zwei Korrekturrunden.
+5. **Vorschau rendern** mit `tools/rendern.py` (siehe „Rendern“), Kontaktübersicht ansehen, höchstens zwei Korrekturrunden.
 6. **Prüfen nach dem Rendern.** `tools/pruefen.py video <vorschau.mp4>`.
 
 `tools/pruefen.py bild` nimmt 960 × 540 an. Hat die Animation ein anderes Format, gib `--breite` und `--hoehe` an (z. B. 540 und 960 für Hochformat). Die Animation muss sich an die Größe des Browserfensters anpassen.
+
+## Rendern
+
+Rendere immer mit `tools/rendern.py`. Schreibe kein eigenes Render-Skript und leihe dir keine Teile aus `tools/selbsttest.py` (der arbeitet mit anderer Bildrate).
+
+`tools/rendern.py projekte/<Gespräch>/<name>.html --out exports/<Gespräch>/<name>_vorschau.mp4 --dauer <Sekunden>`
+
+- Ein Aufruf nimmt die Bilder auf, kodiert das MP4 (H.264, yuv420p, 30 Bilder pro Sekunde), schreibt die Kontaktübersicht `<name>_vorschau_kontakt.jpg` daneben und löscht die Einzelbilder.
+- Standard ist die Vorschau mit 960 × 540. Finale Version: `--breite 1920 --hoehe 1080` und `--out …/<name>.mp4`. Hochformat: Breite und Höhe tauschen.
+- Mit Sprecherstimme: `--ton projekte/<Gespräch>/ton` unterlegt die Stimme und kopiert die Untertiteldatei neben das Video. `--dauer` kann dann entfallen: Es gilt `ZEITLEISTE.dauer` plus eine Sekunde Ausklang (änderbar mit `--ausklang`). Gibst du `--dauer` trotzdem an, muss sie mindestens so lang sein wie die Stimme. Musik zusätzlich: `--musik assets/<datei>`.
+- Nur Musik, keine Stimme: `--musik assets/<datei>` ohne `--ton`. Die Musik wird am Ende ausgeblendet.
+- Eine finale Version oder ein langes Video braucht mehrere Minuten. Starte den Befehl dann mit einem langen Zeitlimit (zehn Minuten), damit er nicht mittendrin abbricht.
+- Sieh dir danach die Kontaktübersicht an (bis zu zwölf Bilder mit Zeitangabe).
+- Hilfsdateien zur Fehlersuche gehören in `projekte/<Gespräch>/`, nicht in den Temp-Ordner des Systems, und werden danach gelöscht.
 
 ## Ablaufplan zur Freigabe
 
@@ -67,16 +81,15 @@ Reihenfolge einhalten – **erst der Ton, dann die Animation**, denn die Bilder 
 4. `tools/sprecher.py sprechen projekte/<Gespräch>/sprechertext.txt --out projekte/<Gespräch>/ton`
    Das erzeugt `sprecher.wav`, `zeitleiste.json`, `zeitleiste.js` und `untertitel.srt`. Ohne `--dienst` gilt die Einstellung der Person im Studio. Andere Stimme: `--stimme <Name>` (Liste mit `tools/sprecher.py stimmen`). Sprache der Stimme: Hat die Person im Studio Deutsch oder Englisch gewählt, meldet `pruefen` das – schreibe den Sprechertext dann in dieser Sprache, `--sprache` ist nicht nötig. Ohne diese Einstellung spricht die Stimme Deutsch; ist der Sprechertext nicht deutsch, gib die Sprache an, z. B. `--sprache en-US`. Wünscht die Person im Auftrag ausdrücklich eine andere Sprache, gilt der Auftrag: `--sprache` angeben.
 5. Animation nach der Zeitleiste bauen. In der HTML-Datei `<script src="ton/zeitleiste.js"></script>` einbinden, dann:
-   - `ZEITLEISTE.dauer` ist die Länge des Videos (plus etwa eine Sekunde Ausklang).
+   - `ZEITLEISTE.dauer` ist das Ende des letzten Worts. Das Video ist eine Sekunde länger (Ausklang); `tools/rendern.py` rechnet das selbst.
    - `sprechzeit('a3')` ist die Sekunde, in der Abschnitt a3 beginnt; `sprechzeit('a3', 'Wort')` die Sekunde eines Worts.
    - Ein Bild erscheint kurz **vor** dem Wort, das es erklärt (etwa 0,1 s).
    - Steht in der Zeitleiste `"wortzeiten": "geschaetzt"` (Google-Stimme), richte Bewegungen nur am Beginn von Abschnitten aus und halte Abschnitte kurz.
    - Schreibe keine festen Sekunden in die Animation. Ändert sich ein Satz, ändern sich die Zeiten.
 6. Untertitel aus `ZEITLEISTE` einblenden, wenn die Person Untertitel möchte oder das Video für soziale Medien ist: höchstens zwei Zeilen, unten in der sicheren Zone, gut lesbar auf jedem Hintergrund.
-7. Stumm rendern, dann den Ton unterlegen:
-   `tools/sprecher.py mischen <stumm.mp4> --ton projekte/<Gespräch>/ton --out exports/<Gespräch>/<name>_vorschau.mp4`
-   Mit Musik zusätzlich `--musik assets/<datei>`; sie wird leise unter die Stimme gelegt. Die Lautstärke wird einheitlich eingestellt.
-8. Kopiere `untertitel.srt` neben das fertige Video.
+7. Rendern und den Ton unterlegen in einem Aufruf:
+   `tools/rendern.py projekte/<Gespräch>/<name>.html --ton projekte/<Gespräch>/ton --out exports/<Gespräch>/<name>_vorschau.mp4`
+   Mit Musik zusätzlich `--musik assets/<datei>`; sie wird leise unter die Stimme gelegt. Die Lautstärke wird einheitlich eingestellt. Die Untertiteldatei landet als `<name>_vorschau.srt` neben dem Video.
 
 Ändert die Person einen Satz: Sprechertext ändern, Schritt 4 wiederholen (nur der geänderte Abschnitt wird neu erzeugt), neu rendern.
 

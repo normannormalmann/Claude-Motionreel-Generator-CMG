@@ -68,6 +68,7 @@ COMMENTS = re.compile(r"/\*.*?\*/|<!--.*?-->|(?<![:\"'])//[^\n]*", re.DOTALL)
 SEEK_DEFINITION = re.compile(r"window\.seek\s*=|function\s+seek\s*\(")
 
 # Läuft im Browser: sammelt sichtbare Textelemente mit Position und Schriftgröße.
+SEEK = "async t => { await window.seek(t); }"  # ohne Rückgabewert: große Objekte würden bremsen
 COLLECT_TEXT = """
 () => {
   // Deckkraft über alle Eltern hinweg; 0 für ausgeblendete Elemente.
@@ -262,7 +263,7 @@ def inspect_page(page, moments, width, height, report):
     blank = []
     shots = {}
     for moment in moments:
-        page.evaluate("t => window.seek(t)", moment)
+        page.evaluate(SEEK, moment)
         shots[moment] = page.screenshot()
         if is_blank(shots[moment]):
             blank.append(moment)
@@ -272,7 +273,7 @@ def inspect_page(page, moments, width, height, report):
             ", ".join("{:.1f}".format(moment) for moment in blank)))
     # Rückwärts noch einmal: Jeder Zeitpunkt muss unabhängig von der Reihenfolge gleich aussehen.
     for moment in reversed(moments):
-        page.evaluate("t => window.seek(t)", moment)
+        page.evaluate(SEEK, moment)
         if images_differ(page.screenshot(), shots[moment]):
             report.add(ERROR, "Das Bild bei {:.1f} s sieht nicht bei jedem Aufruf gleich aus. Fix: seek(t) muss "
                               "den ganzen Zustand aus t berechnen, ohne Reste vom vorigen Aufruf.".format(moment))

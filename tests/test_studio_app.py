@@ -44,6 +44,71 @@ class HelperTests(unittest.TestCase):
                          "Führt aus: Video kodieren")
         self.assertEqual(describe_tool("Bash", {"command": ""})[0], "Führt aus: Befehl")
 
+    def test_studio_tools_are_named_in_plain_words_and_assigned_to_a_phase(self):
+        python = '"C:\\Users\\x\\venv\\Scripts\\python.exe"'
+        cases = (
+            ("tools/sprecher.py pruefen projekte/g/sprechertext.txt", "Prüft den Sprechertext", "stimme"),
+            ("tools/sprecher.py sprechen projekte/g/sprechertext.txt --out projekte/g/ton", "Erzeugt die Sprecherstimme", "stimme"),
+            ("tools/pruefen.py code projekte/g/a.html", "Prüft den Quelltext der Animation", "pruefen"),
+            ('"tools/pruefen.py" bild projekte/g/a.html --dauer 20', "Prüft die Bilder der Animation", "pruefen"),
+            ("tools/pruefen.py video exports/g/a_vorschau.mp4", "Prüft das fertige Video", "pruefen"),
+            ("tools/rendern.py projekte/g/a.html --out exports/g/a_vorschau.mp4", "Rendert das Video", "rendern"),
+        )
+        for command, label, phase in cases:
+            tool_input = {"command": 'cd "C:/Studio" && {} {}'.format(python, command), "description": "egal"}
+            self.assertEqual(describe_tool("Bash", tool_input)[0], label)
+            self.assertEqual(engines.tool_phase("Bash", tool_input), phase)
+            codex = {"type": "command_execution", "command": 'bash -lc "python {}"'.format(command.replace('"', ""))}
+            self.assertEqual((describe_codex_item(codex)[0], engines.codex_phase(codex)), (label, phase))
+        self.assertEqual(engines.tool_phase("Write", {"file_path": "projekte/g/intro.html"}), "bauen")
+        self.assertEqual(engines.tool_phase("Write", {"file_path": "projekte/g/sprechertext.txt"}), "stimme")
+        self.assertIsNone(engines.tool_phase("Write", {"file_path": "projekte/g/notiz.md"}))
+        self.assertIsNone(engines.tool_phase("Bash", {"command": "ffmpeg -version"}))
+        # Lesen oder die Hilfe aufrufen ist kein Rendern; bei verketteten Befehlen zählt der letzte.
+        for reading in ("cat tools/rendern.py", "grep -n fps tools/rendern.py | head", "python tools/rendern.py --help"):
+            self.assertIsNone(engines.tool_phase("Bash", {"command": reading}), reading)
+            self.assertTrue(describe_tool("Bash", {"command": reading})[0].startswith("Führt aus: "))
+        chained = {"command": "python tools/pruefen.py code a.html && python tools/rendern.py a.html --out b.mp4"}
+        self.assertEqual((describe_tool("Bash", chained)[0], engines.tool_phase("Bash", chained)),
+                         ("Rendert das Video", "rendern"))
+        # So ruft Claude die Werkzeuge unter Windows auf: mehrere Zeilen, erst rendern, dann prüfen.
+        lines = {"command": "$py='C:\\venv\\python.exe'\n& $py tools\\rendern.py a.html --out b.mp4\n& $py tools\\pruefen.py video b.mp4"}
+        self.assertEqual((describe_tool("PowerShell", lines)[0], engines.tool_phase("PowerShell", lines)),
+                         ("Rendert das Video", "rendern"))
+        self.assertEqual(engines.codex_phase({"type": "file_change", "changes": [{"path": "a/b.html", "kind": "add"}]}), "bauen")
+
+    def test_other_commands_are_shown_without_the_leading_folder_change(self):
+        self.assertEqual(describe_tool("Bash", {"command": 'cd "C:/Mein Studio" && ffprobe -v error x.mp4'})[0],
+                         "Führt aus: ffprobe -v error x.mp4")
+        self.assertEqual(describe_tool("Bash", {"command": "cd exports; ls"})[0], "Führt aus: ls")
+        self.assertEqual(describe_tool("Bash", {"command": 'cd "C:/Studio"'})[0], 'Führt aus: cd "C:/Studio"')
+
+    def test_render_progress_is_read_only_when_fresh_and_plausible(self):
+        import progress
+        with tempfile.TemporaryDirectory() as folder:
+            now = [time.time()]
+            reader = progress.RenderProgress(folder, clock=lambda: now[0])
+            self.assertIsNone(reader.read())
+            self.assertEqual(reader.environment(), {"CMG_FORTSCHRITT": str(Path(folder) / "fortschritt.json")})
+            reader.path.write_text('{"schritt": "bilder", "fertig": 376, "gesamt": 755}', encoding="utf-8")
+            self.assertEqual(reader.read(), {"step": "bilder", "done": 376, "total": 755})
+            for broken in ('{"schritt": "bilder", "fertig": 9, "gesamt": 3}', '{"schritt": "x", "fertig": 1, "gesamt": 3}',
+                           '{"schritt": "bilder", "fertig": "1", "gesamt": 3}', '[1]', 'kaputt',
+                           '{"schritt": "bilder", "fertig": true, "gesamt": 3}', '{"schritt": "bilder", "fertig": 0, "gesamt": 0}'):
+                reader.path.write_text(broken, encoding="utf-8")
+                self.assertIsNone(reader.read(), broken)
+            reader.path.write_text('{"schritt": "kodieren", "fertig": 5, "gesamt": 5}', encoding="utf-8")
+            now[0] += 120
+            self.assertEqual(reader.read()["step"], "kodieren", "Kodieren darf dauern, ohne dass die Anzeige verschwindet")
+            now[0] += progress.FRESH_SECONDS["kodieren"]
+            self.assertIsNone(reader.read(), "veraltete Meldung eines abgebrochenen Laufs")
+            reader.path.write_text('{"schritt": "bilder", "fertig": 2, "gesamt": 5}', encoding="utf-8")
+            now[0] = time.time() + progress.FRESH_SECONDS["bilder"] + 5
+            self.assertIsNone(reader.read(), "beim Aufnehmen meldet sich das Werkzeug laufend")
+            reader.clear()
+            reader.clear()
+            self.assertFalse(reader.path.exists())
+
     def test_unwrap_shell_removes_codex_shell_wrappers(self):
         windows = '"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "ffmpeg -i a.mp4"'
         self.assertEqual(unwrap_shell(windows), "ffmpeg -i a.mp4")
@@ -178,6 +243,16 @@ class HelperTests(unittest.TestCase):
         self.assertNotIn(".html", media_files.MEDIA_TYPES)
 
 
+def write_test_wav(path, seconds=0.2):
+    """Eine kurze, echte Tondatei – der Browser kann sie abspielen."""
+    import wave
+    with wave.open(str(path), "wb") as sound:
+        sound.setnchannels(1)
+        sound.setsampwidth(2)
+        sound.setframerate(24000)
+        sound.writeframes(b"\x00\x10" * int(24000 * seconds))
+
+
 class ServerTestCase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -224,6 +299,24 @@ class ServerTestCase(unittest.TestCase):
         data = response.read()
         connection.close()
         return response.status, data, response
+
+    def install_voice_tool(self, answers):
+        """Ersetzt tools/sprecher.py durch vorbereitete Antworten und merkt sich die Aufrufe."""
+        import subprocess
+        tool = self.studio / "tools" / "sprecher.py"
+        tool.parent.mkdir()
+        tool.write_text("# Platzhalter", encoding="utf-8")
+        calls = []
+
+        def run(command, **options):
+            calls.append((command[2:], options["env"]))
+            code, output = answers[command[2]]
+            if command[2] == "probe" and code == 0:
+                write_test_wav(Path(command[command.index("--out") + 1]))
+            return subprocess.CompletedProcess(command, code, output.encode("utf-8"), b"")
+
+        self.server.voice_tools = studio_app.VoiceTools(self.studio, run=run)
+        return calls
 
     def wait_until_idle(self):
         deadline = time.time() + WAIT_SECONDS
@@ -545,14 +638,14 @@ class ChatTests(ServerTestCase):
     def test_voice_settings_are_saved_and_reach_the_ai_without_exposing_the_key(self):
         key = "AIza" + "y" * 35
         self.assertEqual(json.loads(self.request("GET", "/api/voice")[1]),
-                         {"service": "edge", "language": "", "has_key": False, "key_source": None})
+                         {"service": "edge", "language": "", "voice": "", "has_key": False, "key_source": None})
         status, data, _ = self.request("POST", "/api/voice", body={"service": "google"})
         self.assertEqual(status, 400)
         self.assertIn("API-Schlüssel", json.loads(data)["error"])
         status, data, _ = self.request("POST", "/api/voice", body={"service": "google", "google_key": "falsch"})
         self.assertEqual(status, 400)
         status, data, _ = self.request("POST", "/api/voice", body={"service": "google", "google_key": key})
-        self.assertEqual((status, json.loads(data)), (200, {"service": "google", "language": "", "has_key": True,
+        self.assertEqual((status, json.loads(data)), (200, {"service": "google", "language": "", "voice": "", "has_key": True,
                                                               "key_source": "studio"}))
         self.assertNotIn(key.encode(), self.request("GET", "/api/voice")[1])
         self.assertEqual(self.request("POST", "/api/voice", body={"language": "fr-FR"})[0], 400)
@@ -562,6 +655,75 @@ class ChatTests(ServerTestCase):
         self.assertIn("dienst=google schluessel={} sprache=en-US".format(len(key)), [i.get("text") for i in items])
         # Der Schlüssel steht weder im Verlauf noch in der Antwort an den Browser.
         self.assertNotIn(key, (self.data / "chat.json").read_text(encoding="utf-8"))
+
+    def test_progress_is_reported_while_a_job_renders_and_cleared_afterwards(self):
+        self.assertEqual(json.loads(self.request("GET", "/api/progress")[1]), {"render": None})
+        self.assertEqual(self.request("GET", "/api/progress", session=False)[0], 403)
+        target = self.server.bridge.progress.path
+        target.write_text('{"schritt": "bilder", "fertig": 3, "gesamt": 9}', encoding="utf-8")
+        self.assertEqual(json.loads(self.request("GET", "/api/progress")[1]), {"render": None}, "ohne laufenden Auftrag")
+        self.request("POST", "/api/chat", body={"message": "Bitte langsam"})
+        self.assertFalse(target.exists(), "Reste eines früheren Laufs verschwinden beim Start")
+        target.write_text('{"schritt": "bilder", "fertig": 3, "gesamt": 9}', encoding="utf-8")
+        self.assertEqual(json.loads(self.request("GET", "/api/progress")[1]),
+                         {"render": {"step": "bilder", "done": 3, "total": 9}})
+        self.request("POST", "/api/stop")
+        self.wait_until_idle()
+        self.assertFalse(target.exists())
+
+    def test_steps_of_the_studio_tools_carry_their_phase_and_the_ai_gets_the_progress_file(self):
+        self.request("POST", "/api/chat", body={"message": "Zeig die werkzeuge"})
+        steps = [item for item in self.wait_until_idle() if item["kind"] == "tool"]
+        self.assertEqual([(step["text"], step.get("phase")) for step in steps], [
+            ("Erstellt szene.html", "bauen"), ("Prüft die Bilder der Animation", "pruefen"),
+            ("Rendert das Video", "rendern"), ("Führt aus: echo fortschritt=ja", None)])
+
+    def test_voice_list_and_sample_use_the_chosen_service_language_and_voice(self):
+        calls = self.install_voice_tool({
+            "stimmen": (0, '[{"name": "en-US-AriaNeural", "gender": "Female"}, {"name": "--böse", "gender": ""}]'),
+            "probe": (0, "Probe gespeichert")})
+        status, data, _ = self.request("GET", "/api/voice/voices?lang=en")
+        self.assertEqual((status, json.loads(data)), (200, {
+            "voices": [{"name": "en-US-AriaNeural", "gender": "Female"}], "language": "en-US"}))
+        self.assertEqual(calls[0][0], ["stimmen", "--json", "--dienst", "edge", "--sprache", "en-US"])
+        self.request("GET", "/api/voice/voices?lang=en")
+        self.assertEqual(len(calls), 1, "die Liste wird gemerkt")
+        self.request("POST", "/api/voice", body={"language": "de-DE", "voice": "de-DE-ConradNeural"})
+        status, data, response = self.request("POST", "/api/voice/sample", body={"voice": "de-DE-KatjaNeural", "lang": "en"})
+        self.assertEqual((status, response.getheader("Content-Type"), data[:4]), (200, "audio/wav", b"RIFF"))
+        arguments, environment = calls[-1]
+        self.assertEqual(arguments[:1] + arguments[3:], ["probe", "--dienst", "edge", "--sprache", "de-DE",
+                                                         "--stimme", "de-DE-KatjaNeural"])
+        self.assertEqual(environment["CMG_TTS_STIMME"], "de-DE-ConradNeural")
+        self.assertEqual(self.request("POST", "/api/voice/sample", body={"voice": "--out x"})[0], 502)
+        self.request("POST", "/api/voice", body={"language": ""})
+        self.assertEqual(self.request("POST", "/api/voice/sample", body={"voice": 5, "lang": []})[0], 200)
+        self.assertEqual(calls[-1][0][3:], ["--dienst", "edge", "--sprache", "de-DE"])
+        # Solange eine Probe entsteht, startet keine zweite.
+        self.server.voice_tools._sample_lock.acquire()
+        self.addCleanup(self.server.voice_tools._sample_lock.release)
+        self.assertEqual(self.request("POST", "/api/voice/sample", body={})[0], 409)
+        self.assertEqual(self.request("GET", "/api/voice/voices", session=False)[0], 403)
+        self.assertEqual(self.request("POST", "/api/voice/sample", body={}, session=False)[0], 403)
+
+    def test_voice_tool_errors_reach_the_person_in_plain_words(self):
+        self.install_voice_tool({"stimmen": (1, "FEHLER Die Stimmenliste ist nicht erreichbar: kein Internet"),
+                                 "probe": (1, "Traceback …")})
+        status, data, _ = self.request("GET", "/api/voice/voices")
+        self.assertEqual((status, json.loads(data)["error"]), (502, "Die Stimmenliste ist nicht erreichbar: kein Internet"))
+        status, data, _ = self.request("POST", "/api/voice/sample", body={})
+        self.assertEqual((status, json.loads(data)["error"]), (502, "Die Sprecherstimme meldet einen Fehler."))
+
+    def test_an_empty_voice_list_is_asked_for_again(self):
+        calls = self.install_voice_tool({"stimmen": (0, "[]")})
+        for _ in range(2):
+            self.assertEqual(json.loads(self.request("GET", "/api/voice/voices")[1])["voices"], [])
+        self.assertEqual(len(calls), 2)
+
+    def test_missing_voice_tool_is_explained(self):
+        status, data, _ = self.request("GET", "/api/voice/voices")
+        self.assertEqual(status, 502)
+        self.assertIn("Installer", json.loads(data)["error"])
 
     def test_voice_settings_need_a_session(self):
         self.assertEqual(self.request("GET", "/api/voice", session=False)[0], 403)
@@ -775,6 +937,9 @@ class BrowserTests(ServerTestCase):
                 page.locator("#prompt").fill("Unfinished draft")
                 page.get_by_role("button", name="Info").click()
                 self.assertIn("disclaimer", page.locator("#info [data-i18n-html='disclaimer']").inner_text())
+                page.keyboard.press("Escape")
+                page.get_by_role("button", name="Settings").click()
+                self.assertEqual(page.locator("#settings-title").inner_text(), "Settings")
                 page.select_option("#lang", "de")
                 page.locator("#new-project").filter(has_text="Neues Gespräch").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(page.locator("html").get_attribute("lang"), "de")
@@ -816,7 +981,7 @@ class BrowserTests(ServerTestCase):
             finally:
                 browser.close()
 
-    def test_google_voice_is_set_up_in_the_info_dialog(self):
+    def test_google_voice_is_set_up_in_the_settings(self):
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -827,7 +992,7 @@ class BrowserTests(ServerTestCase):
             try:
                 page = browser.new_page(locale="de-DE")
                 page.goto(self.server.launch_url)
-                page.get_by_role("button", name="Info").click()
+                page.get_by_role("button", name="Einstellungen").click()
                 self.assertFalse(page.locator("#voice-key-box").is_visible())
                 page.select_option("#voice-service", "google")
                 page.locator("#voice-key").wait_for(timeout=WAIT_SECONDS * 1000)
@@ -836,7 +1001,7 @@ class BrowserTests(ServerTestCase):
                 page.locator("#voice-key").fill(key)
                 page.locator("#voice-key-save").click()
                 page.locator("#voice-status").filter(has_text="hinterlegt").wait_for(timeout=WAIT_SECONDS * 1000)
-                self.assertEqual(self.server.voice.status(), {"service": "google", "language": "", "has_key": True,
+                self.assertEqual(self.server.voice.status(), {"service": "google", "language": "", "voice": "", "has_key": True,
                                                               "key_source": "studio"})
                 self.assertEqual(page.locator("#voice-key").input_value(), "")
                 self.assertNotIn(key, page.content())
@@ -859,7 +1024,7 @@ class BrowserTests(ServerTestCase):
                 # Die Abfrage der Einstellung bleibt hängen – wie bei einem langsamen Rechner.
                 page.route("**/api/voice", lambda route: None)
                 page.goto(self.server.launch_url)
-                page.get_by_role("button", name="Info").click()
+                page.get_by_role("button", name="Einstellungen").click()
                 page.select_option("#voice-service", "google")
                 page.locator("#voice-key").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(page.locator("#voice-service").input_value(), "google")
@@ -867,7 +1032,7 @@ class BrowserTests(ServerTestCase):
             finally:
                 browser.close()
 
-    def test_narrator_language_is_chosen_in_the_info_dialog(self):
+    def test_narrator_language_is_chosen_in_the_settings(self):
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -877,15 +1042,130 @@ class BrowserTests(ServerTestCase):
             try:
                 page = browser.new_page(locale="de-DE")
                 page.goto(self.server.launch_url)
-                page.get_by_role("button", name="Info").click()
+                page.get_by_role("button", name="Einstellungen").click()
                 self.assertEqual(page.locator("#voice-language").input_value(), "")
                 page.select_option("#voice-language", label="Englisch")
                 page.get_by_text("Sprache der Sprecherstimme gespeichert.").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(self.server.voice.status()["language"], "en-US")
                 page.reload()
-                page.get_by_role("button", name="Info").click()
+                page.get_by_role("button", name="Einstellungen").click()
                 page.wait_for_function("document.getElementById('voice-language').value === 'en-US'",
                                        timeout=WAIT_SECONDS * 1000)
+            finally:
+                browser.close()
+
+    def test_voice_is_chosen_and_sampled_in_the_settings(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        calls = self.install_voice_tool({
+            "stimmen": (0, '[{"name": "de-DE-KatjaNeural", "gender": "Female"}, {"name": "de-DE-ConradNeural", "gender": "Male"}]'),
+            "probe": (0, "Probe gespeichert")})
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.get_by_role("button", name="Einstellungen").click()
+                page.locator("#voice-name option", has_text="Conrad · de-DE · männlich").wait_for(
+                    state="attached", timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator("#voice-name").input_value(), "")
+                page.select_option("#voice-name", "de-DE-ConradNeural")
+                page.get_by_text("Stimme gespeichert.").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(self.server.voice.status()["voice"], "de-DE-ConradNeural")
+                with page.expect_response("**/api/voice/sample") as sample:
+                    page.get_by_role("button", name="Probe hören").click()
+                self.assertEqual(sample.value.status, 200)
+                page.get_by_role("button", name="Probe hören").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertTrue(page.evaluate("document.getElementById('toast').textContent === 'Stimme gespeichert.'"),
+                                "die Probe darf keine Fehlermeldung auslösen")
+                self.assertEqual(calls[-1][0][-2:], ["--stimme", "de-DE-ConradNeural"])
+                # Die Wahl bleibt nach dem Neuladen erhalten; ein Sprachwechsel setzt sie zurück.
+                page.reload()
+                page.get_by_role("button", name="Einstellungen").click()
+                page.wait_for_function("document.getElementById('voice-name').value === 'de-DE-ConradNeural'",
+                                       timeout=WAIT_SECONDS * 1000)
+                page.select_option("#voice-language", label="Englisch")
+                page.get_by_text("Sprache der Sprecherstimme gespeichert.").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(self.server.voice.status()["voice"], "")
+                page.keyboard.press("Escape")
+                self.assertTrue(page.locator("#settings").is_hidden())
+            finally:
+                browser.close()
+
+    def test_progress_shows_the_phase_and_how_far_the_render_is(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                self.assertTrue(page.locator("#working").is_hidden())
+                page.locator("#prompt").fill("Zeig die werkzeuge und rendern")
+                page.get_by_role("button", name="Senden").click()
+                page.locator("#phases li.is-active", has_text="Rendern").wait_for(timeout=WAIT_SECONDS * 1000)
+                page.locator("#render-text", has_text="376 von 755 Bildern").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator("#render-bar").get_attribute("max"), "755")
+                self.assertEqual(page.locator("#phases li.is-done").all_inner_texts(), ["Planen", "Bauen", "Prüfen"])
+                self.assertIn("Rendert das Video", page.locator(".step").all_inner_texts())
+                page.locator(".done-note").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertTrue(page.locator("#working").is_hidden())
+                # Der nächste Auftrag beginnt wieder beim Planen, ohne Reste des Renderns.
+                page.locator("#prompt").fill("Bitte langsam")
+                page.get_by_role("button", name="Senden").click()
+                page.locator("#phases li.is-active", has_text="Planen").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator("#phases li.is-done").count(), 0)
+                self.assertTrue(page.locator("#render-progress").is_hidden())
+            finally:
+                browser.close()
+
+    def test_video_moment_and_contact_sheet_frame_go_into_the_request(self):
+        try:
+            from PIL import Image
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright oder Pillow nicht installiert")
+        import subprocess
+        self.request("POST", "/api/chat", body={"message": "Intro"})
+        self.wait_until_idle()
+        folder = self.studio / "exports" / self.server.bridge.folder
+        video = folder / "film_vorschau.webm"
+        # Der Test-Browser spielt kein H.264 ab; WebM kann er.
+        made = shutil.which("ffmpeg") and subprocess.run(
+            [shutil.which("ffmpeg"), "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+             "testsrc=size=160x90:rate=5:duration=12", "-c:v", "libvpx", str(video)], capture_output=True).returncode == 0
+        if not made:
+            self.skipTest("ffmpeg mit WebM-Encoder nicht verfügbar")
+        Image.new("RGB", (640, 270), (30, 30, 30)).save(folder / "film_vorschau_kontakt.jpg")
+        Image.new("RGB", (64, 36), (90, 30, 30)).save(folder / "standbild.png")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE", viewport={"width": 1400, "height": 1000})
+                page.goto(self.server.launch_url)
+                card = page.locator(".media-card", has_text="film_vorschau.webm")
+                card.locator("video").wait_for(timeout=WAIT_SECONDS * 1000)
+                page.wait_for_function("document.querySelector('.media-card video[src*=film_vorschau]').duration > 11",
+                                       timeout=WAIT_SECONDS * 1000)
+                page.locator("#prompt").fill("Bitte ändern.")
+                page.evaluate("document.querySelector('.media-card video[src*=film_vorschau]').currentTime = 3.4")
+                card.get_by_role("button", name="Hier ändern").click()
+                self.assertEqual(page.locator("#prompt").input_value(), "Bitte ändern.\nBei 0:03 in film_vorschau.webm: ")
+                # Die Übersicht steht unter ihrem Video, nicht bei den Vorschaubildern.
+                self.assertEqual(page.locator(".thumbs img").count(), 1)
+                sheet = card.locator(".contact-sheet img")
+                sheet.scroll_into_view_if_needed()
+                box = sheet.bounding_box()
+                # Viertes Bild der zweiten Reihe: das achte von zwölf, also bei 7,5 von 12 Sekunden.
+                sheet.click(position={"x": box["width"] * 0.875, "y": box["height"] * 0.5})
+                self.assertTrue(page.locator("#prompt").input_value().endswith("\nBei 0:07 in film_vorschau.webm: "))
+                moment = page.evaluate("document.querySelector('.media-card video[src*=film_vorschau]').currentTime")
+                self.assertAlmostEqual(moment, 7.5, delta=0.3)
+                self.assertTrue(page.evaluate("document.activeElement === document.getElementById('prompt')"))
             finally:
                 browser.close()
 

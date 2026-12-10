@@ -149,7 +149,7 @@ Das Studio kann Erklärvideos mit gesprochenem Text und Untertiteln erstellen. W
 2. Mit **„Plan freigeben“** startest du die Umsetzung. Soll sich etwas ändern, schreibe es einfach ins Eingabefeld.
 3. Die KI erzeugt den Sprecherton, richtet die Bilder nach der Stimme aus und legt neben das Video eine Untertitel-Datei (`.srt`).
 
-Welche Stimme spricht, stellst du unter **„Info“ → „Sprecherstimme“** ein:
+Welche Stimme spricht, stellst du unter **„Einstellungen“ → „Sprecherstimme“** ein:
 
 | Dienst | Kosten | Hinweis |
 |---|---|---|
@@ -158,15 +158,21 @@ Welche Stimme spricht, stellst du unter **„Info“ → „Sprecherstimme“** 
 
 > **Gut zu wissen:** Der Sprechertext wird zur Sprachausgabe an den gewählten Dienst gesendet. Der Google-Schlüssel bleibt auf deinem Rechner. Die KI im Studio kann ihn verwenden, so wie sie auch sonst mit deinen Rechten arbeitet.
 
-Dort wählst du auch die **Sprache** der Stimme: Deutsch, Englisch oder „Wie der Sprechertext“ (Standard).
+Dort wählst du auch die **Sprache** der Stimme: Deutsch, Englisch oder „Wie der Sprechertext“ (Standard). Unter **„Stimme“** suchst du dir eine bestimmte Stimme aus, und mit **„Probe hören“** spricht sie einen kurzen Satz vor. Bei Google wird auch die Probe über deinen Schlüssel berechnet.
 
 Ändert sich ein Satz, wird nur dieser Abschnitt neu gesprochen.
+
+### Fortschritt und Rückmeldung
+
+Während die KI arbeitet, zeigt eine Leiste über dem Eingabefeld, wo sie gerade steht: **Planen → Stimme → Bauen → Prüfen → Rendern**. Beim Rendern siehst du, wie viele Bilder schon fertig sind.
+
+Soll sich an einer bestimmten Stelle etwas ändern, halte das Video dort an und klicke auf **„Hier ändern“**. Das Studio schreibt die Stelle in den Auftrag (z. B. „Bei 0:12 in intro_vorschau.mp4:“), und du ergänzt nur noch, was anders werden soll. Genauso geht es mit einem Klick auf ein Bild der Kontaktübersicht unter dem Video.
 
 ---
 
 ## Sprache
 
-Das Studio gibt es auf **Deutsch** und **Englisch**. Es richtet sich nach der Sprache deines Browsers. Umstellen kannst du sie im Studio unter **„Info“ → „Sprache“**. Die KI antwortet dann ebenfalls in dieser Sprache.
+Das Studio gibt es auf **Deutsch** und **Englisch**. Es richtet sich nach der Sprache deines Browsers. Umstellen kannst du sie im Studio unter **„Einstellungen“ → „Sprache“**. Die KI antwortet dann ebenfalls in dieser Sprache.
 
 ---
 

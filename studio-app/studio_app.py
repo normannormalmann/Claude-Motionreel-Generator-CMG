@@ -33,6 +33,7 @@ from engines import ENGINES, answer_language  # noqa: E402
 from presets import PresetError, PresetStore  # noqa: E402
 from updates import UpdateChecker, UpdateUnavailableError  # noqa: E402
 from voice_settings import VoiceSettings, VoiceSettingsError  # noqa: E402
+from voice_tools import SampleBusyError, VoiceToolError, VoiceTools, spoken_language  # noqa: E402
 
 IDLE_SHUTDOWN_SECONDS = 180
 UPDATE_SHUTDOWN_DELAY_SECONDS = 1.0
@@ -46,11 +47,13 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_FILES = {
     "app.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
     "presets.js": "text/javascript; charset=utf-8", "i18n.js": "text/javascript; charset=utf-8",
+    "progress.js": "text/javascript; charset=utf-8", "feedback.js": "text/javascript; charset=utf-8",
+    "settings.js": "text/javascript; charset=utf-8",
     "favicon.png": "image/png", "apple-touch-icon.png": "image/png",
 }
 MAX_IMPORT_BYTES = 2 * 1024 * 1024
 PAGE_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-            "media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+            "media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 MEDIA_CSP = "sandbox; default-src 'none'"
 LOCKED_PAGE = (
     "<!doctype html><meta charset='utf-8'><title>Motion Studio</title>"
@@ -77,6 +80,7 @@ class StudioServer(ThreadingHTTPServer):
         self.presets = PresetStore(studio_dir)
         self.updates = UpdateChecker(APP_DIR, bridge.data_dir, studio_dir)
         self.voice = VoiceSettings(bridge.data_dir)
+        self.voice_tools = VoiceTools(studio_dir)
         bridge.extra_environment = self.voice.environment
         self.updating = False
         # Schützt "Auftrag starten" und "Update starten" gegeneinander.
@@ -210,11 +214,13 @@ class StudioHandler(BaseHTTPRequestHandler):
             "/api/auth": lambda: self._send_json(self.server.bridge.auth_status(
                 self._engine_param((query.get("engine") or ["claude"])[0]), force="force" in query)),
             "/api/files": self._list_files,
+            "/api/progress": lambda: self._send_json({"render": self.server.bridge.render_progress()}),
             "/api/login": lambda: self._send_json(self.server.bridge.login_snapshot()),
             "/api/presets": lambda: self._send_json({"presets": self.server.presets.list_all()}),
             "/api/presets/export": self._export_presets,
             "/api/update": lambda: self._send_json(self.server.updates.status(force="force" in query)),
             "/api/voice": lambda: self._send_json(self.server.voice.status()),
+            "/api/voice/voices": lambda: self._voice_list((query.get("lang") or [""])[0]),
             "/api/conversations": lambda: self._send_json({
                 "conversations": self.server.bridge.list_conversations((query.get("q") or [""])[0][:200])}),
         }
@@ -227,6 +233,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self._send_error(HTTPStatus.BAD_REQUEST, "Unbekannter Dienst.")
         except PresetError as error:
             return self._send_error(HTTPStatus.SERVICE_UNAVAILABLE, str(error))
+        except VoiceToolError as error:
+            return self._send_error(HTTPStatus.BAD_GATEWAY, str(error))
 
     def do_POST(self):
         url = urlparse(self.path)
@@ -248,6 +256,10 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self._send_error(HTTPStatus.BAD_REQUEST, "Unbekannter Dienst.")
         except (PresetError, VoiceSettingsError) as error:
             return self._send_error(HTTPStatus.BAD_REQUEST, str(error))
+        except VoiceToolError as error:
+            return self._send_error(HTTPStatus.BAD_GATEWAY, str(error))
+        except SampleBusyError:
+            return self._send_error(HTTPStatus.CONFLICT, "Es wird gerade schon eine Hörprobe erzeugt.")
 
     @staticmethod
     def _engine_param(value):
@@ -264,7 +276,9 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/voice":
             data = self._read_json()
             return self._send_json(self.server.voice.update(data.get("service"), data.get("google_key"),
-                                                                  data.get("language")))
+                                                                  data.get("language"), data.get("voice")))
+        if path == "/api/voice/sample":
+            return self._voice_sample(self._read_json())
         if path == "/api/conversations/open":
             try:
                 bridge.open_conversation(str(self._read_json().get("id", "")))
@@ -347,6 +361,23 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self._send_bytes(LOCKED_PAGE.encode("utf-8"), "text/html; charset=utf-8", HTTPStatus.FORBIDDEN)
         self.server.last_seen = time.time()
         return self._send_bytes((STATIC_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
+
+    def _voice_list(self, ui_language):
+        """Stimmen des gewählten Dienstes in der Sprache der Stimme (oder der Oberfläche)."""
+        voice = self.server.voice
+        status = voice.status()
+        language = spoken_language(status["language"], ui_language)
+        voices = self.server.voice_tools.voices(status["service"], language, voice.environment())
+        return self._send_json({"voices": voices, "language": language})
+
+    def _voice_sample(self, data):
+        voice = self.server.voice
+        status = voice.status()
+        name = data.get("voice") if isinstance(data.get("voice"), str) else ""
+        sample = self.server.voice_tools.sample(status["service"], name,
+                                                spoken_language(status["language"], data.get("lang")),
+                                                voice.environment())
+        return self._send_bytes(sample, "audio/wav")
 
     def _state(self, query):
         try:

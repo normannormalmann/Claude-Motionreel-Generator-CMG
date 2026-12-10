@@ -9,12 +9,14 @@ import re
 from pathlib import Path
 
 import platform_support as ps
+from progress import describe_command, file_phase, step_item
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 CLAUDE_TOOLS = ("Bash", "PowerShell", "Read", "Write", "Edit", "MultiEdit", "Glob", "Grep", "TodoWrite")
 SHELL_NAMES = ("powershell", "pwsh", "bash", "sh", "zsh", "cmd")
 SHELL_WRAPPER = re.compile(r'^\s*("[^"]*"|\S+)\s+(?:-NoProfile\s+)?(?:-Command|-lc|-c|/c)\s+(.+)$',
                            re.DOTALL | re.IGNORECASE)
+LEADING_CD = re.compile(r"""^cd\s+("[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*""")
 FILE_VERBS = {"add": "Erstellt ", "update": "Bearbeitet ", "delete": "Löscht "}
 SESSION_ID_PATTERN = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]{7,63}")
 # Sprache, in der die KI antwortet – passend zur Sprache der Oberfläche.
@@ -31,7 +33,8 @@ APP_SYSTEM_PROMPT = (
     "_vorschau.mp4. Erstelle die finale Version in voller Auflösung nur, wenn die Person ausdrücklich "
     "darum bittet, und biete sie am Ende deiner Antwort an. Lies vor jedem neuen Video die Datei "
     "tools/STUDIO-REGELN.md und halte dich daran: Sie beschreibt den Ablauf, die Regeln für Bewegung, die "
-    "Prüfung mit tools/pruefen.py und Erklärvideos mit Sprecherstimme (tools/sprecher.py). Fehlt die Datei, "
+    "Prüfung mit tools/pruefen.py, das Rendern mit tools/rendern.py und Erklärvideos mit Sprecherstimme "
+    "(tools/sprecher.py). Fehlt die Datei, "
     "arbeite nach CLAUDE.md. Zeigst du einen Ablaufplan zur Freigabe, schreibe als letzte Zeile der Antwort "
     "genau <<ABLAUFPLAN>>."
 )
@@ -78,8 +81,28 @@ def valid_session_id(value):
 
 
 def short_command(command):
-    first_line = command.splitlines()[0][:90] if command.strip() else "Befehl"
-    return "Führt aus: " + first_line
+    """Erste Zeile eines Befehls – ohne den vorangestellten Wechsel in den Studio-Ordner."""
+    first_line = LEADING_CD.sub("", command.strip().splitlines()[0]) if command.strip() else ""
+    return "Führt aus: " + (first_line[:90] or "Befehl")
+
+
+def describe_shell(command, description=None):
+    """Zeile für einen Konsolenbefehl: Studio-Werkzeuge im Klartext, alles andere als Befehl."""
+    known = describe_command(command)
+    if known:
+        return known[0]
+    return ("Führt aus: " + description) if description else short_command(command)
+
+
+def tool_phase(name, tool_input):
+    """Phase eines Claude-Werkzeugaufrufs für die Fortschrittsanzeige (oder None)."""
+    tool_input = tool_input if isinstance(tool_input, dict) else {}
+    if name in ("Bash", "PowerShell"):
+        known = describe_command(tool_input.get("command", ""))
+        return known[1] if known else None
+    if name in ("Write", "Edit", "MultiEdit"):
+        return file_phase(tool_input.get("file_path") or tool_input.get("path") or "")
+    return None
 
 
 def describe_tool(name, tool_input):
@@ -96,8 +119,7 @@ def describe_tool(name, tool_input):
         return verb + filename, path
     if name in ("Bash", "PowerShell"):
         command = str(tool_input.get("command", ""))
-        description = tool_input.get("description")
-        return ("Führt aus: " + description) if description else short_command(command), command
+        return describe_shell(command, tool_input.get("description")), command
     if name in ("Glob", "Grep"):
         return "Sucht im Projekt", str(tool_input.get("pattern", ""))
     if name == "TodoWrite":
@@ -121,7 +143,7 @@ def describe_codex_item(item):
     kind = item.get("type")
     if kind == "command_execution":
         command = unwrap_shell(str(item.get("command", "")))
-        return short_command(command), command
+        return describe_shell(command), command
     if kind == "file_change":
         changes = [c for c in item.get("changes") or [] if isinstance(c, dict)]
         if not changes:
@@ -137,6 +159,17 @@ def describe_codex_item(item):
         return "Plant die Arbeitsschritte", ""
     if kind == "mcp_tool_call":
         return "Arbeitsschritt: " + str(item.get("tool", "")), ""
+    return None
+
+
+def codex_phase(item):
+    """Phase eines Codex-Arbeitsschritts für die Fortschrittsanzeige (oder None)."""
+    if item.get("type") == "command_execution":
+        known = describe_command(unwrap_shell(str(item.get("command", ""))))
+        return known[1] if known else None
+    if item.get("type") == "file_change":
+        phases = [file_phase(c.get("path", "")) for c in item.get("changes") or [] if isinstance(c, dict)]
+        return next((phase for phase in phases if phase), None)
     return None
 
 
@@ -172,7 +205,7 @@ class ClaudeEngine:
                 run.add({"kind": "assistant", "text": block["text"]})
             elif block.get("type") == "tool_use":
                 label, detail = describe_tool(block.get("name", ""), block.get("input"))
-                run.add({"kind": "tool", "text": label, "detail": detail})
+                run.add(step_item(label, detail, tool_phase(block.get("name", ""), block.get("input"))))
 
     def auth_args(self):
         return ["auth", "status", "--json"]
@@ -238,7 +271,7 @@ class CodexEngine:
         description = describe_codex_item(item)
         if description:
             run.seen.add(item.get("id"))
-            run.add({"kind": "tool", "text": description[0], "detail": description[1]})
+            run.add(step_item(description[0], description[1], codex_phase(item)))
 
     def auth_args(self):
         return ["login", "status"]

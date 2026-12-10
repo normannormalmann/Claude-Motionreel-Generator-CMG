@@ -7,6 +7,7 @@
   // Der Server hält Abfragen höchstens 20 s offen (LONG_POLL_SECONDS); danach gilt eine Abfrage als hängend.
   const STATE_TIMEOUT_MS = 35000;
   const FILES_TIMEOUT_MS = 15000;
+  const PROGRESS_POLL_MS = 2000;
   const MAX_THUMBS = 9;
   const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
   const UPDATE_GIVE_UP_MS = 30 * 60 * 1000;
@@ -37,11 +38,13 @@
 
   const $ = (id) => document.getElementById(id);
   const I18N = window.CMGI18n;
+  const Progress = window.CMGProgress;
+  const Feedback = window.CMGFeedback;
   const { t } = I18N;
   const state = {
     next: 0, busy: false, startedAt: 0, wake: null, videoSignature: '', knownVideos: null,
     loginTimer: null, loginEngine: 'claude', runEngine: null, assets: [], update: null, updating: false,
-    chatGeneration: 0, searchTimer: null, epoch: null, voice: null, voiceWantsGoogle: false,
+    chatGeneration: 0, searchTimer: null, epoch: null,
   };
 
   const engineOf = (model) => (model.startsWith('codex') ? 'codex' : 'claude');
@@ -129,6 +132,7 @@
   function renderItem(item) {
     const messages = $('messages');
     $('welcome').hidden = true;
+    Progress.note(item);
     let element;
     if (item.kind === 'user') {
       element = document.createElement('div');
@@ -205,10 +209,20 @@
     state.busy = busy;
     $('working').hidden = !busy;
     $('send').disabled = busy;
+    if (!busy) Progress.setRender(null);
     if (!$('update').hidden && !state.updating && !$('update-start').hidden) {
       $('update-start').disabled = busy;
       $('update-status').textContent = busy ? t('Warte, bis der laufende Auftrag fertig ist.') : '';
     }
+  }
+
+  // Während eines Auftrags: Wie weit ist tools/rendern.py? (Die Anzeige ist eine Zugabe, Fehler bleiben still.)
+  async function refreshRenderProgress() {
+    if (!state.busy) return;
+    try {
+      const data = await api('/api/progress', {}, FILES_TIMEOUT_MS);
+      if (state.busy) Progress.setRender(data.render);
+    } catch (error) { /* Nächster Versuch beim nächsten Intervall */ }
   }
 
   function updateWorkingText() {
@@ -226,6 +240,7 @@
     $('messages').replaceChildren($('welcome'));
     $('welcome').hidden = false;
     state.next = 0;
+    Progress.reset();
     state.knownVideos = null;
     refreshFiles();
     if (state.wake) state.wake();
@@ -308,7 +323,10 @@
 
   function renderVideos(files) {
     const videos = files.filter((f) => f.type === 'video');
-    const images = files.filter((f) => f.type === 'image').slice(0, MAX_THUMBS);
+    // Kontaktübersichten von tools/rendern.py stehen anklickbar unter ihrem Video, nicht bei den Vorschaubildern.
+    const sheets = new Map(videos.map((video) => [video, Feedback.sheetFor(video, files)]));
+    const attached = new Set(sheets.values());
+    const images = files.filter((f) => f.type === 'image' && !attached.has(f)).slice(0, MAX_THUMBS);
     const signature = files.map((f) => f.name + f.modified).join('|');
     // Auch eine leere Galerie muss einmal als "bekannt" gelten, sonst zählt das erste Video nie als neu.
     if (signature === state.videoSignature && state.knownVideos !== null) return;
@@ -347,6 +365,7 @@
         actions.append(button);
       }
       card.append(actions);
+      Feedback.decorate(card, actions, file, sheets.get(file), mediaUrl);
       container.append(card);
       if (isNew) {
         toast(t('Neues Video: {0}', file.name));
@@ -572,57 +591,6 @@
     }
   }
 
-  // ------------------------------------------------------------ Sprecherstimme
-
-  function showVoice(status) {
-    state.voice = status;
-    $('voice-service').value = state.voiceWantsGoogle ? 'google' : status.service;
-    $('voice-language').value = status.language || '';
-    $('voice-key-box').hidden = status.service !== 'google' && !state.voiceWantsGoogle;
-    $('voice-key-remove').hidden = status.key_source !== 'studio';
-    const texts = {
-      studio: t('Ein Google-Schlüssel ist hinterlegt.'),
-      system: t('Der Google-Schlüssel kommt aus den Einstellungen deines Computers (GEMINI_API_KEY).'),
-    };
-    $('voice-status').textContent = texts[status.key_source] || '';
-  }
-
-  async function loadVoice() {
-    state.voiceWantsGoogle = false;
-    try { showVoice(await api('/api/voice')); } catch (error) { /* Die Einstellung ist optional. */ }
-  }
-
-  async function saveVoice(changes, message) {
-    try {
-      state.voiceWantsGoogle = false;
-      showVoice(await postJson('/api/voice', changes));
-      $('voice-key').value = '';
-      toast(message);
-    } catch (error) {
-      toast(error.message);
-      if (state.voice) showVoice(state.voice);
-    }
-  }
-
-  function chooseVoiceService() {
-    const service = $('voice-service').value;
-    // Google ohne Schlüssel: erst das Eingabefeld zeigen, gespeichert wird mit dem Schlüssel.
-    // Das gilt auch, solange die Einstellung noch lädt und unbekannt ist, ob es einen Schlüssel gibt.
-    if (service === 'google' && !(state.voice && state.voice.has_key)) {
-      state.voiceWantsGoogle = true;
-      $('voice-key-box').hidden = false;
-      $('voice-key').focus();
-      return;
-    }
-    saveVoice({ service }, t('Sprecherstimme gespeichert.'));
-  }
-
-  function saveVoiceKey() {
-    const key = $('voice-key').value.trim();
-    if (!key) { toast(t('Bitte den Google-Schlüssel einfügen.')); return; }
-    saveVoice({ service: 'google', google_key: key }, t('Google-Schlüssel gespeichert.'));
-  }
-
   // ------------------------------------------------------------ Updates
 
   function openUpdateDialog() {
@@ -733,13 +701,7 @@
     window.addEventListener('drop', (event) => event.preventDefault());
 
     const info = $('info');
-    $('info-open').addEventListener('click', () => { info.hidden = false; $('info-close').focus(); loadVoice(); });
-    $('voice-service').addEventListener('change', chooseVoiceService);
-    $('voice-language').addEventListener('change', () => saveVoice(
-      { language: $('voice-language').value }, t('Sprache der Sprecherstimme gespeichert.')));
-    $('voice-key-save').addEventListener('click', saveVoiceKey);
-    $('voice-key-remove').addEventListener('click', () => saveVoice(
-      { service: 'edge', google_key: '' }, t('Google-Schlüssel entfernt. Die Sprecherstimme kommt jetzt von Microsoft.')));
+    $('info-open').addEventListener('click', () => { info.hidden = false; $('info-close').focus(); });
     $('info-close').addEventListener('click', () => { info.hidden = true; });
     info.addEventListener('click', (event) => { if (event.target === info) info.hidden = true; });
     document.addEventListener('keydown', (event) => {
@@ -777,11 +739,13 @@
   checkLogin(false).then((result) => {
     if (result === 'missing' && currentEngine() !== 'claude') { $('model').value = DEFAULT_MODEL; checkLogin(false); }
   });
+  Feedback.init({ prompt: $('prompt'), toast });
+  window.CMGSettings.init({ api, postJson, toast });
   refreshFiles();
-  loadVoice();
   checkUpdate(false);
   setInterval(() => checkUpdate(false), UPDATE_CHECK_MS);
   setInterval(() => { if (state.busy) refreshFiles(); }, BUSY_FILES_MS);
   setInterval(updateWorkingText, 1000);
+  setInterval(refreshRenderProgress, PROGRESS_POLL_MS);
   pollLoop();
 })();
