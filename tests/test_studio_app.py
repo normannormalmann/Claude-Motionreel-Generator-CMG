@@ -521,19 +521,21 @@ class ChatTests(ServerTestCase):
     def test_voice_settings_are_saved_and_reach_the_ai_without_exposing_the_key(self):
         key = "AIza" + "y" * 35
         self.assertEqual(json.loads(self.request("GET", "/api/voice")[1]),
-                         {"service": "edge", "has_key": False, "key_source": None})
+                         {"service": "edge", "language": "", "has_key": False, "key_source": None})
         status, data, _ = self.request("POST", "/api/voice", body={"service": "google"})
         self.assertEqual(status, 400)
         self.assertIn("API-Schlüssel", json.loads(data)["error"])
         status, data, _ = self.request("POST", "/api/voice", body={"service": "google", "google_key": "falsch"})
         self.assertEqual(status, 400)
         status, data, _ = self.request("POST", "/api/voice", body={"service": "google", "google_key": key})
-        self.assertEqual((status, json.loads(data)), (200, {"service": "google", "has_key": True,
+        self.assertEqual((status, json.loads(data)), (200, {"service": "google", "language": "", "has_key": True,
                                                               "key_source": "studio"}))
         self.assertNotIn(key.encode(), self.request("GET", "/api/voice")[1])
+        self.assertEqual(self.request("POST", "/api/voice", body={"language": "fr-FR"})[0], 400)
+        self.assertEqual(json.loads(self.request("POST", "/api/voice", body={"language": "en-US"})[1])["language"], "en-US")
         self.request("POST", "/api/chat", body={"message": "Zeig die umgebung"})
         items = self.wait_until_idle()
-        self.assertIn("dienst=google schluessel={}".format(len(key)), [i.get("text") for i in items])
+        self.assertIn("dienst=google schluessel={} sprache=en-US".format(len(key)), [i.get("text") for i in items])
         # Der Schlüssel steht weder im Verlauf noch in der Antwort an den Browser.
         self.assertNotIn(key, (self.data / "chat.json").read_text(encoding="utf-8"))
 
@@ -810,7 +812,7 @@ class BrowserTests(ServerTestCase):
                 page.locator("#voice-key").fill(key)
                 page.locator("#voice-key-save").click()
                 page.locator("#voice-status").filter(has_text="hinterlegt").wait_for(timeout=WAIT_SECONDS * 1000)
-                self.assertEqual(self.server.voice.status(), {"service": "google", "has_key": True,
+                self.assertEqual(self.server.voice.status(), {"service": "google", "language": "", "has_key": True,
                                                               "key_source": "studio"})
                 self.assertEqual(page.locator("#voice-key").input_value(), "")
                 self.assertNotIn(key, page.content())
@@ -838,6 +840,28 @@ class BrowserTests(ServerTestCase):
                 page.locator("#voice-key").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(page.locator("#voice-service").input_value(), "google")
                 self.assertEqual(self.server.voice.status()["service"], "edge")
+            finally:
+                browser.close()
+
+    def test_narrator_language_is_chosen_in_the_info_dialog(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.get_by_role("button", name="Info").click()
+                self.assertEqual(page.locator("#voice-language").input_value(), "")
+                page.select_option("#voice-language", label="Englisch")
+                page.get_by_text("Sprache der Sprecherstimme gespeichert.").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(self.server.voice.status()["language"], "en-US")
+                page.reload()
+                page.get_by_role("button", name="Info").click()
+                page.wait_for_function("document.getElementById('voice-language').value === 'en-US'",
+                                       timeout=WAIT_SECONDS * 1000)
             finally:
                 browser.close()
 

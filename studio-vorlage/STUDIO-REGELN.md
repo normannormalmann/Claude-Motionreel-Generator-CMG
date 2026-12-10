@@ -65,7 +65,7 @@ Reihenfolge einhalten – **erst der Ton, dann die Animation**, denn die Bilder 
 2. `tools/sprecher.py pruefen projekte/<Gespräch>/sprechertext.txt` – Hinweise beheben.
 3. Der Sprechertext gehört in den Ablaufplan. Erst nach der Freigabe weiter.
 4. `tools/sprecher.py sprechen projekte/<Gespräch>/sprechertext.txt --out projekte/<Gespräch>/ton`
-   Das erzeugt `sprecher.wav`, `zeitleiste.json`, `zeitleiste.js` und `untertitel.srt`. Ohne `--dienst` gilt die Einstellung der Person im Studio. Andere Stimme: `--stimme <Name>` (Liste mit `tools/sprecher.py stimmen`). Der Sprecher spricht die Sprache des Sprechertexts: Ist er nicht deutsch, gib sie an, z. B. `--sprache en-US`.
+   Das erzeugt `sprecher.wav`, `zeitleiste.json`, `zeitleiste.js` und `untertitel.srt`. Ohne `--dienst` gilt die Einstellung der Person im Studio. Andere Stimme: `--stimme <Name>` (Liste mit `tools/sprecher.py stimmen`). Sprache der Stimme: Hat die Person im Studio Deutsch oder Englisch gewählt, meldet `pruefen` das – schreibe den Sprechertext dann in dieser Sprache, `--sprache` ist nicht nötig. Ohne diese Einstellung spricht die Stimme Deutsch; ist der Sprechertext nicht deutsch, gib die Sprache an, z. B. `--sprache en-US`. Wünscht die Person im Auftrag ausdrücklich eine andere Sprache, gilt der Auftrag: `--sprache` angeben.
 5. Animation nach der Zeitleiste bauen. In der HTML-Datei `<script src="ton/zeitleiste.js"></script>` einbinden, dann:
    - `ZEITLEISTE.dauer` ist die Länge des Videos (plus etwa eine Sekunde Ausklang).
    - `sprechzeit('a3')` ist die Sekunde, in der Abschnitt a3 beginnt; `sprechzeit('a3', 'Wort')` die Sekunde eines Worts.

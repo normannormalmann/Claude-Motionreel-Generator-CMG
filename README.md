@@ -158,6 +158,8 @@ Welche Stimme spricht, stellst du unter **„Info“ → „Sprecherstimme“** 
 
 > **Gut zu wissen:** Der Sprechertext wird zur Sprachausgabe an den gewählten Dienst gesendet. Der Google-Schlüssel bleibt auf deinem Rechner. Die KI im Studio kann ihn verwenden, so wie sie auch sonst mit deinen Rechten arbeitet.
 
+Dort wählst du auch die **Sprache** der Stimme: Deutsch, Englisch oder „Wie der Sprechertext“ (Standard).
+
 Ändert sich ein Satz, wird nur dieser Abschnitt neu gesprochen.
 
 ---

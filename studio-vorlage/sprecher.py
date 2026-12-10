@@ -63,6 +63,9 @@ GOOGLE_MAX_BYTES = 3500
 GOOGLE_ATTEMPTS = 5
 GOOGLE_KEY_VARIABLE = "GEMINI_API_KEY"
 SERVICE_VARIABLE = "CMG_TTS_DIENST"
+LANGUAGE_VARIABLE = "CMG_TTS_SPRACHE"
+DEFAULT_LANGUAGE = "de-DE"
+LANGUAGE_PATTERN = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 SERVICES = ("edge", "google")
 DEFAULT_VOICES = {
     "edge": {"de": "de-DE-KatjaNeural", "en": "en-US-AriaNeural"},
@@ -523,6 +526,14 @@ def choose_service(requested):
     return service
 
 
+def choose_language(requested):
+    """Sprache der Stimme: Angabe beim Aufruf, sonst Einstellung im Studio, sonst Deutsch."""
+    language = requested or os.environ.get(LANGUAGE_VARIABLE) or DEFAULT_LANGUAGE
+    if not LANGUAGE_PATTERN.fullmatch(language):
+        raise SpeakerError("Unbekannte Sprache „{}“. Beispiele: de-DE, en-US.".format(language))
+    return language
+
+
 def default_voice(service, language):
     voices = DEFAULT_VOICES[service]
     return voices.get(language.split("-")[0].lower(), voices["en"])
@@ -538,6 +549,10 @@ def read_script(path):
 def command_check(args):
     sections = read_script(args.text)
     print("{} Abschnitte, etwa {:.0f} Sekunden Sprechzeit.".format(len(sections), estimated_seconds(sections)))
+    setting = os.environ.get(LANGUAGE_VARIABLE)
+    if setting:
+        print("Sprache der Stimme laut Einstellung im Studio: {}. Der Sprechertext muss in dieser Sprache sein."
+              .format(choose_language(None)))
     notes = review_script(sections)
     for note in notes:
         print("HINWEIS " + note)
@@ -549,11 +564,12 @@ def command_check(args):
 def command_speak(args):
     sections = read_script(args.text)
     service = choose_service(args.dienst)
-    voice = args.stimme or default_voice(service, args.sprache)
+    language = choose_language(args.sprache)
+    voice = args.stimme or default_voice(service, language)
     out_dir = Path(args.out)
     clips, reused = [], 0
     for section in sections:
-        pcm, words, from_cache = cached_synthesis(out_dir / "zwischenspeicher", service, voice, args.sprache,
+        pcm, words, from_cache = cached_synthesis(out_dir / "zwischenspeicher", service, voice, language,
                                                   args.tempo, args.stil, section["gesprochen"])
         clips.append((pcm, words))
         reused += from_cache
@@ -608,7 +624,7 @@ def command_voices(args):
         raise SpeakerError("Das Paket edge-tts fehlt. Bitte den Installer des Motion Studios erneut starten.")
     except Exception as error:
         raise SpeakerError("Die Stimmenliste ist nicht erreichbar: {}".format(str(error)[:200]))
-    prefix = args.sprache.split("-")[0].lower() + "-"
+    prefix = choose_language(args.sprache).split("-")[0].lower() + "-"
     for voice in voices:
         if voice["ShortName"].lower().startswith(prefix):
             print("{}  ({})".format(voice["ShortName"], voice.get("Gender", "")))
@@ -628,7 +644,7 @@ def build_parser():
     speak.add_argument("--out", required=True, help="Ordner für Ton und Zeitleiste")
     speak.add_argument("--dienst", choices=SERVICES, help="Standard: Einstellung im Studio, sonst edge")
     speak.add_argument("--stimme", help="Name der Stimme (siehe Befehl stimmen)")
-    speak.add_argument("--sprache", default="de-DE")
+    speak.add_argument("--sprache", help="z. B. de-DE oder en-US. Standard: Einstellung im Studio, sonst de-DE")
     speak.add_argument("--tempo", default="+0%", help="nur edge, z. B. +10%% oder -5%%")
     speak.add_argument("--stil", default="", help="nur google: kurze englische Sprechanweisung")
     speak.set_defaults(run=command_speak)
@@ -642,7 +658,7 @@ def build_parser():
 
     voices = commands.add_parser("stimmen", help="verfügbare Stimmen auflisten")
     voices.add_argument("--dienst", choices=SERVICES)
-    voices.add_argument("--sprache", default="de-DE")
+    voices.add_argument("--sprache")
     voices.set_defaults(run=command_voices)
     return parser
 

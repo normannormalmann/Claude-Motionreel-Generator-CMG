@@ -194,6 +194,33 @@ class SynthesisTests(unittest.TestCase):
             self.assertEqual(sprecher.choose_service(None), "google")
             self.assertEqual(sprecher.choose_service("edge"), "edge")
 
+    def test_language_comes_from_the_call_then_the_studio_setting_then_german(self):
+        with mock.patch.dict(sprecher.os.environ, {}):
+            sprecher.os.environ.pop(sprecher.LANGUAGE_VARIABLE, None)
+            self.assertEqual(sprecher.choose_language(None), "de-DE")
+            sprecher.os.environ[sprecher.LANGUAGE_VARIABLE] = "en-US"
+            self.assertEqual(sprecher.choose_language(None), "en-US")
+            self.assertEqual(sprecher.choose_language("de-DE"), "de-DE")
+            self.assertEqual(sprecher.default_voice("edge", sprecher.choose_language(None)), "en-US-AriaNeural")
+            with self.assertRaises(sprecher.SpeakerError):
+                sprecher.choose_language("--x")
+
+    def test_studio_language_is_used_for_speaking_and_named_by_the_check(self):
+        text = self.dir / "text.txt"
+        text.write_text("The sky is blue.", encoding="utf-8")
+        calls = []
+
+        def fake(service, spoken, voice, language, rate, style):
+            calls.append((voice, language))
+            return tone(1.0), []
+
+        with mock.patch.dict(sprecher.os.environ, {sprecher.LANGUAGE_VARIABLE: "en-US",
+                                                   sprecher.SERVICE_VARIABLE: "edge"}), \
+                mock.patch.object(sprecher, "synthesize", fake):
+            code, output = run(sprecher, ["sprechen", str(text), "--out", str(self.dir / "ton")])
+            self.assertEqual((code, calls), (0, [("en-US-AriaNeural", "en-US")]), output)
+            self.assertIn("en-US", run(sprecher, ["pruefen", str(text)])[1])
+
     def test_mix_filter_adds_quiet_music_only_when_given(self):
         self.assertNotIn("amix", sprecher.mix_filter(False))
         self.assertIn("amix", sprecher.mix_filter(True))

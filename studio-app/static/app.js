@@ -577,6 +577,7 @@
   function showVoice(status) {
     state.voice = status;
     $('voice-service').value = state.voiceWantsGoogle ? 'google' : status.service;
+    $('voice-language').value = status.language || '';
     $('voice-key-box').hidden = status.service !== 'google' && !state.voiceWantsGoogle;
     $('voice-key-remove').hidden = status.key_source !== 'studio';
     const texts = {
@@ -734,6 +735,8 @@
     const info = $('info');
     $('info-open').addEventListener('click', () => { info.hidden = false; $('info-close').focus(); loadVoice(); });
     $('voice-service').addEventListener('change', chooseVoiceService);
+    $('voice-language').addEventListener('change', () => saveVoice(
+      { language: $('voice-language').value }, t('Sprache der Sprecherstimme gespeichert.')));
     $('voice-key-save').addEventListener('click', saveVoiceKey);
     $('voice-key-remove').addEventListener('click', () => saveVoice(
       { service: 'edge', google_key: '' }, t('Google-Schlüssel entfernt. Die Sprecherstimme kommt jetzt von Microsoft.')));
