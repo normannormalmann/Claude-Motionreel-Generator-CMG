@@ -36,11 +36,16 @@ SCRIPT_NAME = "sprechertext.txt"
 def describe_command(command):
     """Erkennt Aufrufe der Studio-Werkzeuge. Gibt (Zeile, Phase) zurück – oder None bei anderen Befehlen."""
     found = None
-    # Bei verketteten Befehlen zählt der letzte: "prüfen && rendern" rendert am Ende.
+    # Bei verketteten Befehlen zählt der letzte – außer es wird gerendert: Das dauert am längsten,
+    # auch wenn davor oder danach noch geprüft wird.
     for part in COMMAND_PARTS.split(str(command)):
         match = None if READ_ONLY.search(part) else STUDIO_TOOL.search(part)
-        if match:
-            found = TOOL_STEPS.get((match.group(1), match.group(2))) or TOOL_STEPS.get((match.group(1), None)) or found
+        if not match:
+            continue
+        step = TOOL_STEPS.get((match.group(1), match.group(2))) or TOOL_STEPS.get((match.group(1), None))
+        if match.group(1) == "rendern":
+            return step
+        found = step or found
     return found
 
 

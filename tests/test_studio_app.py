@@ -71,6 +71,10 @@ class HelperTests(unittest.TestCase):
         chained = {"command": "python tools/pruefen.py code a.html && python tools/rendern.py a.html --out b.mp4"}
         self.assertEqual((describe_tool("Bash", chained)[0], engines.tool_phase("Bash", chained)),
                          ("Rendert das Video", "rendern"))
+        # So ruft Claude die Werkzeuge unter Windows auf: mehrere Zeilen, erst rendern, dann prüfen.
+        lines = {"command": "$py='C:\\venv\\python.exe'\n& $py tools\\rendern.py a.html --out b.mp4\n& $py tools\\pruefen.py video b.mp4"}
+        self.assertEqual((describe_tool("PowerShell", lines)[0], engines.tool_phase("PowerShell", lines)),
+                         ("Rendert das Video", "rendern"))
         self.assertEqual(engines.codex_phase({"type": "file_change", "changes": [{"path": "a/b.html", "kind": "add"}]}), "bauen")
 
     def test_other_commands_are_shown_without_the_leading_folder_change(self):
