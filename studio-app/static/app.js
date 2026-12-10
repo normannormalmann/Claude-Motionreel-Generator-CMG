@@ -576,7 +576,7 @@
 
   function showVoice(status) {
     state.voice = status;
-    $('voice-service').value = status.service;
+    $('voice-service').value = state.voiceWantsGoogle ? 'google' : status.service;
     $('voice-key-box').hidden = status.service !== 'google' && !state.voiceWantsGoogle;
     $('voice-key-remove').hidden = status.key_source !== 'studio';
     const texts = {
@@ -606,7 +606,8 @@
   function chooseVoiceService() {
     const service = $('voice-service').value;
     // Google ohne Schlüssel: erst das Eingabefeld zeigen, gespeichert wird mit dem Schlüssel.
-    if (service === 'google' && state.voice && !state.voice.has_key) {
+    // Das gilt auch, solange die Einstellung noch lädt und unbekannt ist, ob es einen Schlüssel gibt.
+    if (service === 'google' && !(state.voice && state.voice.has_key)) {
       state.voiceWantsGoogle = true;
       $('voice-key-box').hidden = false;
       $('voice-key').focus();
@@ -774,6 +775,7 @@
     if (result === 'missing' && currentEngine() !== 'claude') { $('model').value = DEFAULT_MODEL; checkLogin(false); }
   });
   refreshFiles();
+  loadVoice();
   checkUpdate(false);
   setInterval(() => checkUpdate(false), UPDATE_CHECK_MS);
   setInterval(() => { if (state.busy) refreshFiles(); }, BUSY_FILES_MS);

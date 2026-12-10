@@ -821,6 +821,26 @@ class BrowserTests(ServerTestCase):
             finally:
                 browser.close()
 
+    def test_google_can_be_chosen_before_the_voice_setting_has_loaded(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                # Die Abfrage der Einstellung bleibt hängen – wie bei einem langsamen Rechner.
+                page.route("**/api/voice", lambda route: None)
+                page.goto(self.server.launch_url)
+                page.get_by_role("button", name="Info").click()
+                page.select_option("#voice-service", "google")
+                page.locator("#voice-key").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator("#voice-service").input_value(), "google")
+                self.assertEqual(self.server.voice.status()["service"], "edge")
+            finally:
+                browser.close()
+
     def test_every_builtin_template_has_an_english_version(self):
         import presets
         translations = (ROOT / "studio-app" / "static" / "i18n.js").read_text(encoding="utf-8")
