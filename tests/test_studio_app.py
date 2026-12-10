@@ -271,6 +271,30 @@ class SecurityTests(ServerTestCase):
         status, _, _ = self.request("POST", "/api/ping", body={}, session=False, headers={"Cookie": self.cookie})
         self.assertEqual(status, 403)
 
+    def test_rejected_post_reads_its_body_before_answering(self):
+        # Ungelesener Inhalt lässt Windows die Verbindung abbrechen, bevor die Antwort gelesen ist.
+        import io
+        import types
+
+        def discard(length, content=b'{"x": 1}'):
+            request = types.SimpleNamespace(headers={"Content-Length": length}, rfile=io.BytesIO(content),
+                                            close_connection=False)
+            studio_app.StudioHandler._discard_body(request)
+            return request.rfile.tell(), request.close_connection
+
+        self.assertEqual(discard("8"), (8, False))
+        self.assertEqual(discard("999999999"), (0, True))
+        self.assertEqual(discard("abc"), (0, True))
+        self.assertEqual(discard("-5"), (0, True))
+
+    def test_rejected_post_with_a_huge_body_is_answered_without_reading_it(self):
+        import socket
+        with socket.create_connection(("127.0.0.1", self.port), timeout=30) as raw:
+            raw.sendall("POST /api/ping HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Length: 999999999\r\n\r\n"
+                        .format(self.port).encode("ascii"))
+            answer = raw.recv(65536)
+        self.assertIn(b" 403 ", answer.split(b"\r\n")[0])
+
     def test_non_ascii_cookie_does_not_crash(self):
         status, _, _ = self.request("GET", "/api/state", session=False,
                                     headers={"Cookie": "motion_studio=äöü".encode("utf-8").decode("latin-1")})
