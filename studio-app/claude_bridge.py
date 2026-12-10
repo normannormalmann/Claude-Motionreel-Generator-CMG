@@ -12,6 +12,7 @@ from pathlib import Path
 import platform_support as ps
 from conversations import ConversationArchive, new_conversation_id, valid_id
 from engines import RunState, engine_for, resolve_model, valid_session_id
+from progress import RenderProgress
 
 MAX_ITEMS = 600
 MAX_STDERR_CHARS = 4000
@@ -74,6 +75,7 @@ class StudioBridge:
         self._stopped = False
         # Zusätzliche Umgebungsvariablen für die KI (z. B. die Einstellungen der Sprecherstimme).
         self.extra_environment = dict
+        self.progress = RenderProgress(data_dir)
 
     # ------------------------------------------------------------ Persistenz
 
@@ -137,6 +139,10 @@ class StudioBridge:
             return {"items": self.items[max(0, start - self._dropped):], "next": self._dropped + len(self.items),
                     "busy": self.busy, "epoch": self.epoch}
 
+    def render_progress(self):
+        """Stand des laufenden Renderns für die Oberfläche (None, wenn gerade nichts rendert)."""
+        return self.progress.read() if self.busy else None
+
     def wait_for_items(self, start, timeout):
         with self._lock:
             self._lock.wait_for(lambda: self._dropped + len(self.items) > start or not self.busy, timeout=timeout)
@@ -175,6 +181,7 @@ class StudioBridge:
             if self.busy:
                 raise BusyError()
             self.busy = True
+            self.progress.clear()
             if self.items and self.engine_key and self.engine_key != engine.key:
                 self.items.append({"kind": "note", "text": "Ab hier arbeitet {0}. {0} kennt den bisherigen "
                                    "Verlauf dieses Gesprächs nicht.".format(engine.label)})
@@ -195,7 +202,7 @@ class StudioBridge:
                 (base / self.folder).mkdir(parents=True, exist_ok=True)
             args = command + engine.chat_args(model, self.sessions.get(engine.key), self.folder, lang)
             self._process = subprocess.Popen(
-                args, cwd=str(self.studio_dir), env=dict(ps.tool_environment(), **self.extra_environment()),
+                args, cwd=str(self.studio_dir), env=dict(ps.tool_environment(), **self.extra_environment(), **self.progress.environment()),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 **ps.hidden_process_flags(), **session_flags
             )
@@ -255,6 +262,7 @@ class StudioBridge:
             self.items.append(item)
             self.updated = time.time()
             self.busy = False
+            self.progress.clear()
             self._process = None
             self._stopped = False
             self._persist()

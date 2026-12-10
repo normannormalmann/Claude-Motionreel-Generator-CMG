@@ -205,6 +205,40 @@ class SynthesisTests(unittest.TestCase):
             with self.assertRaises(sprecher.SpeakerError):
                 sprecher.choose_language("--x")
 
+    def test_voice_comes_from_the_call_then_the_studio_choice_if_it_fits_then_the_default(self):
+        with mock.patch.dict(sprecher.os.environ, {sprecher.VOICE_VARIABLE: "de-DE-ConradNeural"}):
+            self.assertEqual(sprecher.choose_voice(None, "edge", "de-DE"), "de-DE-ConradNeural")
+            self.assertEqual(sprecher.choose_voice("de-DE-KatjaNeural", "edge", "de-DE"), "de-DE-KatjaNeural")
+            self.assertEqual(sprecher.choose_voice(None, "edge", "en-US"), "en-US-AriaNeural", "andere Sprache")
+            self.assertEqual(sprecher.choose_voice(None, "google", "de-DE"), "Charon", "anderer Dienst")
+        with mock.patch.dict(sprecher.os.environ, {sprecher.VOICE_VARIABLE: "Kore"}):
+            self.assertEqual(sprecher.choose_voice(None, "google", "en-US"), "Kore")
+            self.assertEqual(sprecher.choose_voice(None, "edge", "de-DE"), "de-DE-KatjaNeural")
+
+    def test_sample_speaks_one_sentence_in_the_language_of_the_voice(self):
+        calls = []
+
+        def fake(service, spoken, voice, language, rate, style):
+            calls.append((service, spoken, voice, language))
+            return tone(0.5), []
+
+        target = self.dir / "probe" / "probe.wav"
+        with mock.patch.object(sprecher, "synthesize", fake), mock.patch.dict(sprecher.os.environ, {}):
+            sprecher.os.environ.pop(sprecher.VOICE_VARIABLE, None)
+            code, output = run(sprecher, ["probe", "--out", str(target), "--dienst", "edge", "--sprache", "en-US",
+                                          "--stimme", "en-US-GuyNeural"])
+        self.assertEqual(code, 0, output)
+        self.assertEqual(calls, [("edge", sprecher.SAMPLE_TEXTS["en"], "en-US-GuyNeural", "en-US")])
+        self.assertAlmostEqual(sprecher.pcm_seconds(sprecher.read_wav(target)), 0.5, places=2)
+
+    def test_google_voices_are_listed_as_json_for_the_studio(self):
+        code, output = run(sprecher, ["stimmen", "--dienst", "google", "--json"])
+        voices = json.loads(output)
+        self.assertEqual(code, 0)
+        self.assertIn({"name": "Kore", "gender": ""}, voices)
+        self.assertEqual(len(voices), len(sprecher.GOOGLE_VOICES))
+        self.assertIn("Kore", run(sprecher, ["stimmen", "--dienst", "google"])[1])
+
     def test_studio_language_is_used_for_speaking_and_named_by_the_check(self):
         text = self.dir / "text.txt"
         text.write_text("The sky is blue.", encoding="utf-8")

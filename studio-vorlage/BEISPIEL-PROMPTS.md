@@ -98,7 +98,7 @@ Erstelle die Vorschau erst nach meiner Freigabe.
 ```
 
 Du bekommst zuerst einen Ablaufplan. Mit „Plan freigeben“ geht es los.
-Welche Stimme spricht, stellst du im Studio unter „Info“ → „Sprecherstimme“ ein.
+Welche Stimme spricht, stellst du im Studio unter „Einstellungen“ → „Sprecherstimme“ ein.
 Später einen Satz ändern: „Ändere im Sprechertext den zweiten Satz in: …“
 
 ---

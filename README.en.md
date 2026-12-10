@@ -163,7 +163,7 @@ The studio can create explainer videos with narration and subtitles. Pick the te
 2. **"Approve plan"** starts the work. If something should change, just write it in the input field.
 3. The AI generates the narration, times the visuals to the voice and saves a subtitle file (`.srt`) next to the video.
 
-You choose the voice under **"Info" → "Narrator voice"**:
+You choose the voice under **"Settings" → "Narrator voice"**:
 
 | Service | Cost | Note |
 |---|---|---|
@@ -172,15 +172,21 @@ You choose the voice under **"Info" → "Narrator voice"**:
 
 > **Good to know:** The narration text is sent to the selected service. The Google key stays on your computer. The AI in the studio can use it, just as it works with your permissions otherwise.
 
-In the same place you choose the **language** of the voice: German, English or "Same as the narration text" (default).
+In the same place you choose the **language** of the voice: German, English or "Same as the narration text" (default). Under **"Voice"** you pick a specific voice, and **"Play sample"** lets it speak a short sentence. With Google, the sample is billed through your key as well.
 
 If you change a sentence, only that section is spoken again.
+
+### Progress and feedback
+
+While the AI works, a bar above the input field shows where it is: **Plan → Voice → Build → Check → Render**. During rendering you see how many frames are done.
+
+If something should change at a certain moment, pause the video there and click **"Change here"**. The studio writes the moment into your request (e.g. "At 0:12 in intro_vorschau.mp4:"), and you only add what should be different. A click on a frame of the contact sheet below the video does the same.
 
 ---
 
 ## Language
 
-The studio is available in **German** and **English**. It follows your browser's language. You can change it in the studio under **"Info" → "Language"**. The AI then answers in that language too.
+The studio is available in **German** and **English**. It follows your browser's language. You can change it in the studio under **"Settings" → "Language"**. The AI then answers in that language too.
 
 ---
 

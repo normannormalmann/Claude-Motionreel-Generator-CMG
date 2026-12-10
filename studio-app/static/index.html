@@ -35,6 +35,7 @@
       <button class="ghost" id="conversations-open" type="button" aria-haspopup="dialog">Gespräche</button>
       <button class="ghost" id="open-folder" type="button">Ordner öffnen</button>
       <button class="ghost" id="new-project" type="button">Neues Gespräch</button>
+      <button class="ghost" id="settings-open" type="button" aria-haspopup="dialog">Einstellungen</button>
       <button class="ghost" id="info-open" type="button" aria-haspopup="dialog">Info</button>
     </div>
   </header>
@@ -49,9 +50,22 @@
       </div>
 
       <div class="working" id="working" hidden>
-        <span class="spinner" aria-hidden="true"></span>
-        <span id="working-text">Die KI arbeitet …</span>
-        <button class="danger small" id="stop" type="button">Abbrechen</button>
+        <ol class="phases" id="phases" aria-label="Fortschritt">
+          <li data-phase="plan">Planen</li>
+          <li data-phase="stimme">Stimme</li>
+          <li data-phase="bauen">Bauen</li>
+          <li data-phase="pruefen">Prüfen</li>
+          <li data-phase="rendern">Rendern</li>
+        </ol>
+        <div class="working-row">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="working-text">Die KI arbeitet …</span>
+          <button class="danger small" id="stop" type="button">Abbrechen</button>
+        </div>
+        <div class="render-progress" id="render-progress" hidden>
+          <progress id="render-bar" max="1" value="0" aria-label="Fortschritt beim Rendern"></progress>
+          <span id="render-text"></span>
+        </div>
       </div>
 
       <form class="composer" id="composer">
@@ -129,6 +143,18 @@
           <a class="support-link" href="https://buymeacoffee.com/normanschou" target="_blank" rel="noopener noreferrer">☕ Kaffee spendieren</a>
         </div>
       </div>
+      <p class="fine" id="info-version"></p>
+      <p class="fine" data-i18n-html="disclaimer">Nutzung auf eigene Gefahr: Claude arbeitet selbstständig auf deinem Computer, und KI-Ergebnisse können fehlerhaft sein. Details im <a href="https://github.com/normannormalmann/Claude-Motionreel-Generator-CMG#haftungsausschluss" target="_blank" rel="noopener noreferrer">Haftungsausschluss</a>.</p>
+      <p class="fine">Claude und Claude Code sind Produkte von Anthropic, ChatGPT und Codex sind Produkte von OpenAI. CMG ist ein unabhängiges Projekt und steht mit keinem der beiden Unternehmen in Verbindung.</p>
+      <div class="dialog-actions">
+        <button class="primary" id="info-close" type="button">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="settings" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <h2 id="settings-title">Einstellungen</h2>
       <label class="lang-select">
         <span>Sprache</span>
         <select id="lang">
@@ -154,6 +180,14 @@
             <option value="en-US">Englisch</option>
           </select>
         </label>
+        <div class="lang-select">
+          <label for="voice-name">Stimme</label>
+          <select id="voice-name">
+            <option value="">Standardstimme</option>
+          </select>
+          <button class="ghost small" id="voice-sample" type="button">Probe hören</button>
+        </div>
+        <p class="fine" id="voice-sample-note"></p>
         <div id="voice-key-box" hidden>
           <label for="voice-key">Google-API-Schlüssel</label>
           <div class="code-row">
@@ -165,11 +199,8 @@
         <p class="fine" id="voice-status"></p>
         <button class="ghost small" id="voice-key-remove" type="button" hidden>Schlüssel entfernen</button>
       </div>
-      <p class="fine" id="info-version"></p>
-      <p class="fine" data-i18n-html="disclaimer">Nutzung auf eigene Gefahr: Claude arbeitet selbstständig auf deinem Computer, und KI-Ergebnisse können fehlerhaft sein. Details im <a href="https://github.com/normannormalmann/Claude-Motionreel-Generator-CMG#haftungsausschluss" target="_blank" rel="noopener noreferrer">Haftungsausschluss</a>.</p>
-      <p class="fine">Claude und Claude Code sind Produkte von Anthropic, ChatGPT und Codex sind Produkte von OpenAI. CMG ist ein unabhängiges Projekt und steht mit keinem der beiden Unternehmen in Verbindung.</p>
       <div class="dialog-actions">
-        <button class="primary" id="info-close" type="button">Schließen</button>
+        <button class="primary" id="settings-close" type="button">Schließen</button>
       </div>
     </div>
   </div>
@@ -271,6 +302,9 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <script src="/static/i18n.js"></script>
   <script src="/static/presets.js"></script>
+  <script src="/static/progress.js"></script>
+  <script src="/static/feedback.js"></script>
+  <script src="/static/settings.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

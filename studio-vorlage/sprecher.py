@@ -64,6 +64,7 @@ GOOGLE_ATTEMPTS = 5
 GOOGLE_KEY_VARIABLE = "GEMINI_API_KEY"
 SERVICE_VARIABLE = "CMG_TTS_DIENST"
 LANGUAGE_VARIABLE = "CMG_TTS_SPRACHE"
+VOICE_VARIABLE = "CMG_TTS_STIMME"
 DEFAULT_LANGUAGE = "de-DE"
 LANGUAGE_PATTERN = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 SERVICES = ("edge", "google")
@@ -75,6 +76,8 @@ GOOGLE_VOICES = ("Achird", "Algenib", "Algieba", "Alnilam", "Aoede", "Autonoe", 
                  "Enceladus", "Erinome", "Fenrir", "Gacrux", "Iapetus", "Kore", "Leda", "Orus", "Puck",
                  "Pulcherrima", "Rasalgethi", "Sadachbia", "Sadaltager", "Schedar", "Umbriel", "Vindemiatrix",
                  "Zephyr", "Zubenelgenubi")
+SAMPLE_TEXTS = {"de": "So klingt diese Stimme in deinem Erklärvideo.",
+                "en": "This is how this voice sounds in your explainer video."}
 MARKUP = re.compile(r"\{([^{}|]+)\|([^{}|]+)\}")
 PAUSE_LINE = re.compile(r"^PAUSE:\s*(\d{1,5})\s*$", re.IGNORECASE)
 SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
@@ -283,7 +286,7 @@ def synthesize_google(text, voice, language, style, sleep=time.sleep):
     """Gemini-TTS (Interactions-API): liefert nur Ton, keine Wortzeiten."""
     if not os.environ.get(GOOGLE_KEY_VARIABLE):
         raise SpeakerError("Für die Google-Stimme fehlt der API-Schlüssel. Bitte im Motion Studio unter "
-                           "„Info“ → „Sprecherstimme“ eintragen oder den Dienst „edge“ verwenden.")
+                           "„Einstellungen“ → „Sprecherstimme“ eintragen oder den Dienst „edge“ verwenden.")
     try:
         from google import genai
     except ImportError:
@@ -320,8 +323,8 @@ def _google_request(client, request, sleep):
                 raise SpeakerError("Das Tageslimit der Google-Stimme ist erreicht. Bereits erzeugte Abschnitte "
                                    "bleiben gespeichert. Später erneut starten oder den Dienst „edge“ verwenden.")
             if any(mark in message for mark in ("API key", "API_KEY", "PERMISSION_DENIED", "UNAUTHENTICATED")):
-                raise SpeakerError("Google lehnt den API-Schlüssel ab. Bitte im Motion Studio unter „Info“ → "
-                                   "„Sprecherstimme“ prüfen.")
+                raise SpeakerError("Google lehnt den API-Schlüssel ab. Bitte im Motion Studio unter "
+                                   "„Einstellungen“ → „Sprecherstimme“ prüfen.")
             if "payment_required" in message or "credits are depleted" in message:
                 raise SpeakerError("Das Guthaben des Google-Kontos ist aufgebraucht. Bitte in Google AI Studio "
                                    "aufladen oder den Dienst „edge“ verwenden.")
@@ -539,6 +542,21 @@ def default_voice(service, language):
     return voices.get(language.split("-")[0].lower(), voices["en"])
 
 
+def voice_fits(voice, service, language):
+    """Google-Stimmen sprechen jede Sprache; Microsoft-Stimmen tragen ihre Sprache im Namen (de-DE-…)."""
+    if service == "google":
+        return voice in GOOGLE_VOICES
+    return voice.lower().startswith(language.split("-")[0].lower() + "-")
+
+
+def choose_voice(requested, service, language):
+    """Stimme: Angabe beim Aufruf, sonst die Wahl im Studio (wenn sie zu Dienst und Sprache passt), sonst Standard."""
+    if requested:
+        return requested
+    setting = os.environ.get(VOICE_VARIABLE, "")
+    return setting if setting and voice_fits(setting, service, language) else default_voice(service, language)
+
+
 def read_script(path):
     try:
         return parse_script(Path(path).read_text(encoding="utf-8-sig"))
@@ -565,7 +583,7 @@ def command_speak(args):
     sections = read_script(args.text)
     service = choose_service(args.dienst)
     language = choose_language(args.sprache)
-    voice = args.stimme or default_voice(service, language)
+    voice = choose_voice(args.stimme, service, language)
     out_dir = Path(args.out)
     clips, reused = [], 0
     for section in sections:
@@ -611,11 +629,34 @@ def command_mix(args):
     return 0
 
 
+def command_sample(args):
+    """Ein kurzer Satz als WAV, damit man eine Stimme im Studio vorab anhören kann."""
+    service = choose_service(args.dienst)
+    language = choose_language(args.sprache)
+    voice = choose_voice(args.stimme, service, language)
+    text = SAMPLE_TEXTS.get(language.split("-")[0].lower(), SAMPLE_TEXTS["en"])
+    pcm, _ = synthesize(service, text, voice, language, "+0%", "")
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    write_wav(Path(args.out), pcm)
+    print("Probe gespeichert: {} (Stimme {}, {})".format(args.out, voice, service))
+    return 0
+
+
+def print_voices(voices, as_json):
+    if as_json:
+        print(json.dumps([{"name": name, "gender": gender} for name, gender in voices]))
+    else:
+        for name, gender in voices:
+            print("{}  ({})".format(name, gender) if gender else name)
+    return 0
+
+
 def command_voices(args):
     service = choose_service(args.dienst)
     if service == "google":
-        print("Google-Stimmen (für alle Sprachen): " + ", ".join(GOOGLE_VOICES))
-        return 0
+        if not args.json:
+            print("Google-Stimmen (für alle Sprachen):")
+        return print_voices([(name, "") for name in GOOGLE_VOICES], args.json)
     try:
         import asyncio
         import edge_tts
@@ -625,10 +666,8 @@ def command_voices(args):
     except Exception as error:
         raise SpeakerError("Die Stimmenliste ist nicht erreichbar: {}".format(str(error)[:200]))
     prefix = choose_language(args.sprache).split("-")[0].lower() + "-"
-    for voice in voices:
-        if voice["ShortName"].lower().startswith(prefix):
-            print("{}  ({})".format(voice["ShortName"], voice.get("Gender", "")))
-    return 0
+    return print_voices([(voice["ShortName"], voice.get("Gender", "")) for voice in voices
+                         if voice["ShortName"].lower().startswith(prefix)], args.json)
 
 
 def build_parser():
@@ -659,7 +698,15 @@ def build_parser():
     voices = commands.add_parser("stimmen", help="verfügbare Stimmen auflisten")
     voices.add_argument("--dienst", choices=SERVICES)
     voices.add_argument("--sprache")
+    voices.add_argument("--json", action="store_true", help="Liste als JSON ausgeben")
     voices.set_defaults(run=command_voices)
+
+    sample = commands.add_parser("probe", help="einen kurzen Satz zum Anhören einer Stimme erzeugen")
+    sample.add_argument("--out", required=True, help="Zieldatei (WAV)")
+    sample.add_argument("--dienst", choices=SERVICES)
+    sample.add_argument("--stimme")
+    sample.add_argument("--sprache")
+    sample.set_defaults(run=command_sample)
     return parser
 
 

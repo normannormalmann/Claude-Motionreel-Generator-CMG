@@ -38,6 +38,23 @@ def main():
         emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "dienst={} schluessel={} sprache={}".format(
             os.environ.get("CMG_TTS_DIENST"), len(os.environ.get("GEMINI_API_KEY", "")),
             os.environ.get("CMG_TTS_SPRACHE"))}]}})
+    if "werkzeuge" in message:
+        # Typische Schritte eines echten Laufs: bauen, prüfen, rendern.
+        python = '"C:/venv/python.exe"'
+        emit({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Write", "input": {"file_path": "projekte/{}/szene.html".format(folder)}},
+            {"type": "tool_use", "name": "Bash", "input": {"command": python + " tools/pruefen.py bild a.html --dauer 5"}},
+            {"type": "tool_use", "name": "Bash", "input": {"command": python + " tools/rendern.py a.html --out b.mp4"}},
+            {"type": "tool_use", "name": "Bash", "input": {"command": "echo fortschritt={}".format(
+                "ja" if os.environ.get("CMG_FORTSCHRITT", "").endswith("fortschritt.json") else "nein")}},
+        ]}})
+        if "rendern" in message:
+            # Wie tools/rendern.py: Fortschritt melden und eine Weile "rendern".
+            Path(os.environ["CMG_FORTSCHRITT"]).write_text('{"schritt": "bilder", "fertig": 376, "gesamt": 755}',
+                                                           encoding="utf-8")
+            time.sleep(6)
+        emit({"type": "result", "subtype": "success", "is_error": False, "result": "ok", "session_id": SESSION_ID})
+        return 0
     if "ablaufplan" in message:
         emit({"type": "assistant", "message": {"content": [
             {"type": "text", "text": "- Szene 1: Aufhänger\n- Szene 2: Schluss\n\n<<ABLAUFPLAN>>"}]}})
