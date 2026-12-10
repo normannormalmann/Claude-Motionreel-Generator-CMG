@@ -30,6 +30,7 @@ DEFAULT_SAMPLES = 12
 TITLE_SAFE = 0.80  # wichtiger Text gehört in die inneren 80 % des Bildes
 MIN_TEXT_HEIGHT = 0.022  # Schriftgröße im Verhältnis zur Bildhöhe (ca. 24 px bei 1080)
 BLANK_STDDEV = 1.0
+SOLID_OPACITY = 0.6  # ab hier gilt ein Text als voll sichtbar
 BLACK_SECONDS = 0.5
 FREEZE_SECONDS = 4.0
 LOUDNESS_TARGET, LOUDNESS_TOLERANCE = -16.0, 3.0
@@ -37,7 +38,7 @@ ERROR, NOTE = "FEHLER", "HINWEIS"
 
 # (Muster, Stufe, Meldung). Geprüft wird der Quelltext ohne Kommentare.
 CODE_RULES = (
-    (r"\bDate\.now\s*\(|\bnew\s+Date\s*\(|\bperformance\.now\s*\(", ERROR,
+    (r"\bDate\.now\s*\(|\bnew\s+Date\s*\(\s*\)|\bperformance\.now\s*\(", ERROR,
      "Echtzeituhr gefunden. Fix: Alle Bewegungen nur aus dem Wert von window.seek(t) berechnen."),
     (r"\bsetTimeout\s*\(|\bsetInterval\s*\(", ERROR,
      "Zeitgeber gefunden. Fix: Abläufe als Funktion der Zeit t schreiben, nicht mit setTimeout/setInterval."),
@@ -45,28 +46,38 @@ CODE_RULES = (
      "requestAnimationFrame gefunden. Fix: Für den Export darf nur window.seek(t) das Bild bestimmen."),
     (r"\bMath\.random\s*\(", ERROR,
      "Zufall ohne festen Startwert. Fix: einen eigenen Zufallsgenerator mit festem Seed verwenden."),
-    (r"(?<![\w-])transition(-duration|-property)?\s*:", ERROR,
-     "CSS-Übergang (transition) gefunden. Fix: Werte in seek(t) selbst berechnen; Übergänge laufen in Echtzeit."),
-    (r"(?<![\w-])animation(-name|-duration)?\s*:|@keyframes\b", NOTE,
-     "CSS-Animation gefunden. Fix: nur verwenden, wenn seek(t) sie pausiert und über animation-delay steuert."),
-    (r"\bfetch\s*\(|XMLHttpRequest|<link[^>]+href=[\"']https?://|<script[^>]+src=[\"']https?://|"
+    (r"(?<![.\w])fetch\s*\(|XMLHttpRequest|<link[^>]+href=[\"']https?://|<script[^>]+src=[\"']https?://|"
      r"url\(\s*[\"']?https?://|@import\s+[\"']?(url\()?[\"']?https?://", ERROR,
      "Abruf aus dem Internet gefunden. Fix: Schriften, Bilder und Skripte lokal ablegen und einbinden."),
     (r"\.play\s*\(\s*\)", NOTE,
      "Medium wird abgespielt. Fix: Video und Ton nicht per Skript starten; den Ton erst beim Export ergänzen."),
 )
+# Diese Regeln gelten nur für CSS (Style-Blöcke, style-Attribute, .css-Dateien) und für .style.… in Skripten.
+# Im übrigen JavaScript sind "transition" und "animation" gewöhnliche Namen.
+CSS_RULES = (
+    (r"(?<![\w-])transition(-duration|-property)?\s*:(?!\s*none)", ERROR,
+     "CSS-Übergang (transition) gefunden. Fix: Werte in seek(t) selbst berechnen; Übergänge laufen in Echtzeit."),
+    (r"(?<![\w-])animation(-name|-duration)?\s*:(?!\s*none)|@keyframes\b", NOTE,
+     "CSS-Animation gefunden. Fix: nur verwenden, wenn seek(t) sie pausiert und über animation-delay steuert."),
+)
+STYLE_BLOCKS = re.compile(r"<style\b[^>]*>(.*?)</style>|\bstyle\s*=\s*\"([^\"]*)\"|\bstyle\s*=\s*'([^']*)'",
+                          re.DOTALL | re.IGNORECASE)
+SCRIPT_STYLE = re.compile(r"\.style\.(transition|animation)\w*\s*=\s*[\"'`](?!none)", re.IGNORECASE)
 COMMENTS = re.compile(r"/\*.*?\*/|<!--.*?-->|(?<![:\"'])//[^\n]*", re.DOTALL)
 SEEK_DEFINITION = re.compile(r"window\.seek\s*=|function\s+seek\s*\(")
 
 # Läuft im Browser: sammelt sichtbare Textelemente mit Position und Schriftgröße.
 COLLECT_TEXT = """
 () => {
-  const visible = (element) => {
+  // Deckkraft über alle Eltern hinweg; 0 für ausgeblendete Elemente.
+  const opacityOf = (element) => {
+    let opacity = 1;
     for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
       const style = getComputedStyle(node);
-      if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.15) return false;
+      if (style.display === 'none' || style.visibility === 'hidden') return 0;
+      opacity *= parseFloat(style.opacity);
     }
-    return true;
+    return opacity;
   };
   const clipBox = (element) => {
     let box = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
@@ -84,7 +95,9 @@ COLLECT_TEXT = """
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.nodeValue.trim();
     const element = node.parentElement;
-    if (!text || !element || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(element.tagName) || !visible(element)) continue;
+    if (!text || !element || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(element.tagName)) continue;
+    const opacity = opacityOf(element);
+    if (opacity < 0.15) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
     const rect = range.getBoundingClientRect();
@@ -93,7 +106,7 @@ COLLECT_TEXT = """
     result.push({
       text: text.slice(0, 40), left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
       clipLeft: clip.left, clipTop: clip.top, clipRight: clip.right, clipBottom: clip.bottom,
-      fontSize: parseFloat(getComputedStyle(element).fontSize) || 0,
+      fontSize: parseFloat(getComputedStyle(element).fontSize) || 0, opacity,
     });
   }
   return result;
@@ -129,10 +142,23 @@ class Report:
 # ---------------------------------------------------------------- code
 
 
+def css_parts(code, name):
+    """Nur der CSS-Anteil: bei .css-Dateien alles, sonst Style-Blöcke und style-Attribute."""
+    if name.lower().endswith(".css"):
+        return code
+    return "\n".join(part for match in STYLE_BLOCKS.finditer(code) for part in match.groups() if part)
+
+
 def check_code(source, name, report):
     code = COMMENTS.sub(" ", source)
-    for pattern, level, message in CODE_RULES:
-        match = re.search(pattern, code, re.IGNORECASE)
+    css = css_parts(code, name)
+    findings = [(re.search(pattern, code, re.IGNORECASE), level, message) for pattern, level, message in CODE_RULES]
+    findings += [(re.search(pattern, css, re.IGNORECASE), level, message) for pattern, level, message in CSS_RULES]
+    script_style = SCRIPT_STYLE.search(code)
+    if script_style:
+        rule = CSS_RULES[0] if script_style.group(1).lower() == "transition" else CSS_RULES[1]
+        findings.append((script_style, rule[1], rule[2]))
+    for match, level, message in findings:
         if match:
             line = source.count("\n", 0, source.find(match.group(0))) + 1 if match.group(0) in source else 0
             where = "{} (Zeile {})".format(name, line) if line else name
@@ -149,6 +175,7 @@ def command_code(args):
             report.add(ERROR, "{} lässt sich nicht lesen: {}".format(path, error))
     for name, source in sources:
         check_code(source, name, report)
+    # Im unveränderten Quelltext suchen: Der Kommentarfilter kann in einzeiligem Code zu viel entfernen.
     if sources and not any(SEEK_DEFINITION.search(source) for _, source in sources):
         report.add(ERROR, "window.seek(t) fehlt. Fix: eine Funktion window.seek(timeInSeconds) bereitstellen.")
     return report.finish("Quelltext")
@@ -173,14 +200,19 @@ def check_layout(items, width, height, moment, report):
     label = "bei {:.1f} s".format(moment)
     for item in items:
         name = "„{}“ {}".format(item["text"], label)
-        is_cut = (item["left"] < item["clipLeft"] - 1 or item["top"] < item["clipTop"] - 1
-                  or item["right"] > item["clipRight"] + 1 or item["bottom"] > item["clipBottom"] + 1)
+        is_cut = item["left"] < -1 or item["top"] < -1 or item["right"] > width + 1 or item["bottom"] > height + 1
+        is_masked = not is_cut and (
+            item["left"] < item["clipLeft"] - 1 or item["top"] < item["clipTop"] - 1
+            or item["right"] > item["clipRight"] + 1 or item["bottom"] > item["clipBottom"] + 1)
         is_gone = (item["right"] <= item["clipLeft"] or item["left"] >= item["clipRight"]
                    or item["bottom"] <= item["clipTop"] or item["top"] >= item["clipBottom"])
         if is_gone:
             continue  # vollständig außerhalb: fliegt gerade herein oder hinaus
         if is_cut:
-            report.add(ERROR, "Text {} ist abgeschnitten. Fix: verkleinern, umbrechen oder verschieben.".format(name))
+            report.add(ERROR, "Text {} ragt aus dem Bild. Fix: verkleinern, umbrechen oder verschieben.".format(name))
+        elif is_masked:
+            report.add(NOTE, "Text {} ist von seinem Rahmen abgeschnitten. Fix: nur in Ordnung, wenn er gerade "
+                             "ein- oder ausgeblendet wird.".format(name))
         elif (item["left"] < margin_x - 1 or item["right"] > width - margin_x + 1
               or item["top"] < margin_y - 1 or item["bottom"] > height - margin_y + 1):
             report.add(NOTE, "Text {} liegt außerhalb der inneren 80 % des Bildes. Fix: weiter nach innen "
@@ -190,7 +222,9 @@ def check_layout(items, width, height, moment, report):
                 name, item["fontSize"], height))
     for index, first in enumerate(items):
         for second in items[index + 1:]:
-            if overlap_share(first, second) > 0.25:
+            # Bei einer Überblendung sind beide Texte kurz halb durchsichtig – das ist gewollt.
+            is_solid = min(first.get("opacity", 1), second.get("opacity", 1)) >= SOLID_OPACITY
+            if is_solid and overlap_share(first, second) > 0.25:
                 report.add(ERROR, "Texte „{}“ und „{}“ überlagern sich {}. Fix: zeitlich oder räumlich trennen."
                            .format(first["text"], second["text"], label))
 

@@ -587,6 +587,7 @@
   }
 
   async function loadVoice() {
+    state.voiceWantsGoogle = false;
     try { showVoice(await api('/api/voice')); } catch (error) { /* Die Einstellung ist optional. */ }
   }
 

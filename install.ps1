@@ -276,10 +276,13 @@ function Install-RenderTools {
         Write-Warn "$($_.Exception.Message). Installiere stattdessen die neuesten passenden Versionen."
         Invoke-Native $VenvPython (@('-m', 'pip', 'install', '--disable-pip-version-check', '--upgrade') + $PythonPackages) 'Die Python-Pakete konnten nicht installiert werden'
     }
-    try {
-        Invoke-Native $VenvPython (@('-m', 'pip', 'install', '--disable-pip-version-check') + $VoicePackages) 'Die Pakete für die Sprecherstimme ließen sich nicht installieren'
-    } catch {
-        Write-Warn "$($_.Exception.Message). Erklärvideos mit Sprecherstimme sind damit nicht möglich; alles andere funktioniert."
+    # Einzeln installieren: Scheitert ein Paket, bleibt die andere Stimme trotzdem nutzbar.
+    foreach ($package in $VoicePackages) {
+        try {
+            Invoke-Native $VenvPython @('-m', 'pip', 'install', '--disable-pip-version-check', $package) "Das Paket $package für die Sprecherstimme ließ sich nicht installieren"
+        } catch {
+            Write-Warn "$($_.Exception.Message). Diese Sprecherstimme steht damit nicht zur Verfügung; alles andere funktioniert."
+        }
     }
     Invoke-Native $VenvPython @('-m', 'playwright', 'install', 'chromium') 'Chromium konnte nicht installiert werden'
     Write-Ok 'Render-Werkzeuge installiert'

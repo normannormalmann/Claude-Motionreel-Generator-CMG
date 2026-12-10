@@ -399,9 +399,13 @@ install_render_tools() {
     warn "Die geprüften Paketversionen passen nicht zu diesem Python – installiere die neuesten passenden."
     "$VENV_PYTHON" -m pip install --disable-pip-version-check --upgrade "${PYTHON_PACKAGES[@]}"
   fi
-  if ! "$VENV_PYTHON" -m pip install --disable-pip-version-check "${VOICE_PACKAGES[@]}"; then
-    warn "Die Pakete für die Sprecherstimme ließen sich nicht installieren. Erklärvideos mit Sprecherstimme sind damit nicht möglich; alles andere funktioniert."
-  fi
+  # Einzeln installieren: Scheitert ein Paket, bleibt die andere Stimme trotzdem nutzbar.
+  local package
+  for package in "${VOICE_PACKAGES[@]}"; do
+    if ! "$VENV_PYTHON" -m pip install --disable-pip-version-check "$package"; then
+      warn "Das Paket $package für die Sprecherstimme ließ sich nicht installieren. Diese Sprecherstimme steht damit nicht zur Verfügung; alles andere funktioniert."
+    fi
+  done
   if is_update; then
     # Systembibliotheken für Chromium wurden bei der Erstinstallation eingerichtet (dafür bräuchte es sudo).
     "$VENV_PYTHON" -m playwright install chromium </dev/null

@@ -68,6 +68,12 @@ class VoiceSettingsTests(unittest.TestCase):
         self.assertEqual(status, {"service": "edge", "has_key": False, "key_source": None})
         self.assertNotIn(KEY, (self.dir / "voice.json").read_text(encoding="utf-8"))
 
+    def test_failed_save_is_reported_as_a_clear_message(self):
+        from unittest import mock
+        with mock.patch("voice_settings.os.replace", side_effect=PermissionError("gesperrt")):
+            with self.assertRaises(VoiceSettingsError):
+                self.settings.update(service="edge")
+
     def test_damaged_file_falls_back_to_defaults(self):
         (self.dir / "voice.json").write_text('{"service": "x", "google_key": ["a"]}', encoding="utf-8")
         self.assertEqual(self.settings.status(), {"service": "edge", "has_key": False, "key_source": None})

@@ -287,7 +287,8 @@ def synthesize_google(text, voice, language, style, sleep=time.sleep):
         raise SpeakerError("Das Paket google-genai fehlt. Bitte den Installer des Motion Studios erneut starten.")
     _cap_google_retry_after()
     # Das TTS-Modell gibt es nur in der Beta-Fassung der Schnittstelle.
-    client = genai.Client(http_options={"api_version": GOOGLE_API_VERSION})
+    # Der Schlüssel wird ausdrücklich übergeben, damit kein anderer aus der Umgebung Vorrang bekommt.
+    client = genai.Client(api_key=os.environ[GOOGLE_KEY_VARIABLE], http_options={"api_version": GOOGLE_API_VERSION})
     pcm = b""
     for part in split_long(text):
         content = {"type": "text", "text": part}
@@ -448,7 +449,7 @@ def build_timeline(sections, clips, service, voice):
 def wrap_caption(words):
     """Verteilt die Wörter eines Blocks auf höchstens zwei möglichst gleich lange Zeilen."""
     text = " ".join(words)
-    if len(text) <= CAPTION_LINE_CHARS:
+    if len(text) <= CAPTION_LINE_CHARS or len(words) < 2:
         return text
     best = min(range(1, len(words)), key=lambda cut: abs(len(" ".join(words[:cut])) - len(" ".join(words[cut:]))))
     return " ".join(words[:best]) + "\n" + " ".join(words[best:])
@@ -569,11 +570,12 @@ def command_speak(args):
 
 def mix_filter(has_music):
     """FFmpeg-Filter: Sprecher (und leise Musik) auf einheitliche Lautstärke bringen."""
+    # apad verlängert den Ton mit Stille: So bestimmt das Video die Länge, und der Ausklang bleibt erhalten.
     loudness = "loudnorm=I={}:TP={}:LRA=11".format(TARGET_LUFS, TRUE_PEAK_DB)
     if not has_music:
-        return "[1:a]{}[ton]".format(loudness)
-    return ("[2:a]volume={}dB[musik];[1:a][musik]amix=inputs=2:duration=first:dropout_transition=0:"
-            "normalize=0,{}[ton]").format(MUSIC_VOLUME_DB, loudness)
+        return "[1:a]{},apad[ton]".format(loudness)
+    return ("[1:a]apad[stimme];[2:a]volume={}dB[musik];[stimme][musik]amix=inputs=2:duration=first:"
+            "dropout_transition=0:normalize=0,{}[ton]").format(MUSIC_VOLUME_DB, loudness)
 
 
 def command_mix(args):

@@ -77,7 +77,10 @@ class VoiceSettings:
             if data["service"] == "google" and self._key_source(data) is None:
                 raise VoiceSettingsError("Für die Google-Stimme wird ein API-Schlüssel gebraucht. "
                                          "Bitte zuerst den Schlüssel eintragen.")
-            self._save(data)
+            try:
+                self._save(data)
+            except OSError:
+                raise VoiceSettingsError("Die Einstellung ließ sich nicht speichern. Bitte erneut versuchen.")
         return self.status()
 
     def environment(self):

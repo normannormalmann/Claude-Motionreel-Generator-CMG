@@ -112,6 +112,11 @@ class TimelineTests(unittest.TestCase):
             self.assertLess(cue["start"], cue["ende"])
         self.assertIn("00:00:00,000 --> ", sprecher.srt_text(timeline))
 
+    def test_caption_with_one_very_long_word_does_not_fail(self):
+        word = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen"
+        _, timeline = sprecher.build_timeline(sprecher.parse_script(word + "."), [(tone(2.0), [])], "edge", "Katja")
+        self.assertEqual(sprecher.caption_cues(timeline)[0]["text"], word + ".")
+
     def test_srt_time_format(self):
         self.assertEqual(sprecher.srt_time(3723.4567), "01:02:03,457")
 
@@ -194,6 +199,19 @@ class SynthesisTests(unittest.TestCase):
         self.assertIn("amix", sprecher.mix_filter(True))
         self.assertIn("loudnorm=I=-16", sprecher.mix_filter(True))
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg nicht installiert")
+    def test_mixed_video_keeps_its_length_when_the_narration_is_shorter(self):
+        video, voice, mixed = self.dir / "stumm.mp4", self.dir / "sprecher.wav", self.dir / "fertig.mp4"
+        sprecher.run_ffmpeg(["-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=3", "-c:v", "libx264",
+                             "-pix_fmt", "yuv420p", str(video)])
+        sprecher.write_wav(voice, tone(1.0))
+        code, output = run(sprecher, ["mischen", str(video), "--ton", str(voice), "--out", str(mixed)])
+        self.assertEqual(code, 0, output)
+        probe = sprecher.subprocess.run([sprecher.find_ffmpeg(), "-hide_banner", "-i", str(mixed)],
+                                        capture_output=True).stderr.decode("utf-8", "replace")
+        self.assertIn("Duration: 00:00:03", probe)
+        self.assertIn("Audio: aac", probe)
+
 
 GOOD_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#f4efe6;font-family:sans-serif}
@@ -231,7 +249,7 @@ class CodeCheckTests(unittest.TestCase):
             "const jetzt = Date.now();": "Echtzeituhr",
             "setTimeout(start, 500);": "Zeitgeber",
             "const x = Math.random();": "Zufall",
-            ".titel { transition: opacity 0.3s; }": "CSS-Übergang",
+            "<style>.titel { transition: opacity 0.3s; }</style>": "CSS-Übergang",
             '<link rel="stylesheet" href="https://fonts.example/css">': "Internet",
         }
         for source, expected in traps.items():
@@ -243,6 +261,18 @@ class CodeCheckTests(unittest.TestCase):
     def test_comments_and_similar_names_are_not_reported(self):
         harmless = "// Date.now() wäre falsch\n/* Math.random() auch */\n.a { text-transition: x; }\nconst seed = 7;"
         self.assertEqual(self.check(harmless).lines, [])
+
+    def test_legitimate_code_is_not_reported(self):
+        harmless = ("<style>.a { transition: none; animation: none; }</style><script>"
+                    "const szene = { transition: 'fade', animation: 2 };"
+                    "const stichtag = new Date(2024, 0, 1); daten.fetch('x');"
+                    "el.style.transition = 'none';</script>")
+        self.assertEqual(self.check(harmless).lines, [])
+
+    def test_transitions_set_by_script_or_attribute_are_reported(self):
+        for source in ("<script>el.style.transition = 'opacity 1s';</script>",
+                       '<div style="transition: all 1s">x</div>'):
+            self.assertEqual(len(self.check(source).errors), 1, source)
 
     def test_missing_seek_function_is_an_error(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -266,8 +296,17 @@ class LayoutCheckTests(unittest.TestCase):
     def test_centered_text_passes(self):
         self.assertEqual(self.check([self.box("Titel", 300, 200, 660, 260)]).lines, [])
 
+    def test_masked_reveal_and_crossfade_are_not_errors(self):
+        masked = dict(self.box("Enthüllung", 300, 200, 660, 260), clipBottom=230)
+        report = self.check([masked])
+        self.assertEqual(report.errors, [])
+        self.assertIn("Rahmen", report.lines[0])
+        fading = [dict(self.box("Alt", 300, 200, 600, 260), opacity=0.5),
+                  dict(self.box("Neu", 300, 200, 600, 260), opacity=0.5)]
+        self.assertEqual(self.check(fading).lines, [])
+
     def test_cut_off_text_is_an_error_and_fully_outside_text_is_ignored(self):
-        self.assertIn("abgeschnitten", self.check([self.box("Lang", 700, 200, 1100, 260)]).errors[0])
+        self.assertIn("ragt aus dem Bild", self.check([self.box("Lang", 700, 200, 1100, 260)]).errors[0])
         self.assertEqual(self.check([self.box("Fliegt herein", 1000, 200, 1300, 260)]).lines, [])
 
     def test_text_near_the_edge_and_tiny_text_are_notes(self):
@@ -299,7 +338,7 @@ class BrowserCheckTests(unittest.TestCase):
     def test_bad_animation_is_reported(self):
         code, output = self.run_check(BAD_PAGE)
         self.assertEqual(code, 1, output)
-        for expected in ("abgeschnitten", "überlagern", "sehr klein", "nicht bei jedem Aufruf gleich"):
+        for expected in ("ragt aus dem Bild", "überlagern", "sehr klein", "nicht bei jedem Aufruf gleich"):
             self.assertIn(expected, output)
 
 

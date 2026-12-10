@@ -76,6 +76,7 @@
     'Das sieht nicht nach einem Google-Schlüssel aus. Bitte den Schlüssel vollständig und ohne Leerzeichen einfügen.':
       'That does not look like a Google key. Please paste the complete key without spaces.',
     'Unbekannter Dienst für die Sprecherstimme.': 'Unknown service for the narrator voice.',
+    'Die Einstellung ließ sich nicht speichern. Bitte erneut versuchen.': 'The setting could not be saved. Please try again.',
     'Für die Google-Stimme wird ein API-Schlüssel gebraucht. Bitte zuerst den Schlüssel eintragen.':
       'The Google voice needs an API key. Please enter the key first.',
     'Plan freigeben': 'Approve plan',
