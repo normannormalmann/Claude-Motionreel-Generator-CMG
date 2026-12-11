@@ -32,6 +32,19 @@ from claude_bridge import StudioBridge, conversation_folder_name  # noqa: E402
 from engines import describe_codex_item, describe_tool, resolve_model, unwrap_shell  # noqa: E402
 
 WAIT_SECONDS = 20
+
+
+def wait_in_page(page, expression):
+    """Wartet, bis ein Ausdruck in der Seite wahr ist.
+
+    Nicht mit page.wait_for_function: Dessen Abfrage-Schleife wertet Text als Skript aus, und das
+    verbietet die Sicherheitsrichtlinie der Seite – je nach Timing schlug der Test dann fehl.
+    """
+    deadline = time.time() + WAIT_SECONDS
+    while not page.evaluate(expression):
+        if time.time() > deadline:
+            raise AssertionError("Nicht eingetreten: " + expression)
+        time.sleep(0.1)
 REPO_MANIFEST = json.loads((ROOT / "versions.json").read_text(encoding="utf-8"))
 NEWER_MANIFEST = dict(REPO_MANIFEST, cmg="99.0.0")
 
@@ -1049,8 +1062,7 @@ class BrowserTests(ServerTestCase):
                 self.assertEqual(self.server.voice.status()["language"], "en-US")
                 page.reload()
                 page.get_by_role("button", name="Einstellungen").click()
-                page.wait_for_function("document.getElementById('voice-language').value === 'en-US'",
-                                       timeout=WAIT_SECONDS * 1000)
+                wait_in_page(page, "document.getElementById('voice-language').value === 'en-US'")
             finally:
                 browser.close()
 
@@ -1084,8 +1096,7 @@ class BrowserTests(ServerTestCase):
                 # Die Wahl bleibt nach dem Neuladen erhalten; ein Sprachwechsel setzt sie zurück.
                 page.reload()
                 page.get_by_role("button", name="Einstellungen").click()
-                page.wait_for_function("document.getElementById('voice-name').value === 'de-DE-ConradNeural'",
-                                       timeout=WAIT_SECONDS * 1000)
+                wait_in_page(page, "document.getElementById('voice-name').value === 'de-DE-ConradNeural'")
                 page.select_option("#voice-language", label="Englisch")
                 page.get_by_text("Sprache der Sprecherstimme gespeichert.").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(self.server.voice.status()["voice"], "")
@@ -1149,8 +1160,7 @@ class BrowserTests(ServerTestCase):
                 page.goto(self.server.launch_url)
                 card = page.locator(".media-card", has_text="film_vorschau.webm")
                 card.locator("video").wait_for(timeout=WAIT_SECONDS * 1000)
-                page.wait_for_function("document.querySelector('.media-card video[src*=film_vorschau]').duration > 11",
-                                       timeout=WAIT_SECONDS * 1000)
+                wait_in_page(page, "document.querySelector('.media-card video[src*=film_vorschau]').duration > 11")
                 page.locator("#prompt").fill("Bitte ändern.")
                 page.evaluate("document.querySelector('.media-card video[src*=film_vorschau]').currentTime = 3.4")
                 card.get_by_role("button", name="Hier ändern").click()
@@ -1199,7 +1209,7 @@ class BrowserTests(ServerTestCase):
                 scenes = card.locator(".timeline-scene")
                 scenes.first.wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(scenes.all_inner_texts(), ["1 · Frage", "2 · <b>Hälfte</b>"])
-                page.wait_for_function(current.replace("currentTime", "duration") + " > 11", timeout=WAIT_SECONDS * 1000)
+                wait_in_page(page, current.replace("currentTime", "duration") + " > 11")
                 # Die Breite der Szenen entspricht ihrer Länge: fünf zu sieben Sekunden.
                 widths = [scenes.nth(index).bounding_box()["width"] for index in range(2)]
                 self.assertAlmostEqual(widths[0] / widths[1], 5 / 7, delta=0.08)
@@ -1300,7 +1310,8 @@ class BrowserTests(ServerTestCase):
                 self.assertTrue(self.server.settings.internet())
                 page.reload()
                 page.get_by_role("button", name="Einstellungen").click()
-                page.wait_for_function("document.getElementById('internet-allowed').checked", timeout=WAIT_SECONDS * 1000)
+                # Kein wait_for_function: Dessen Abfrage-Schleife verbietet die Sicherheitsrichtlinie der Seite.
+                page.locator("#internet-allowed:checked:enabled").wait_for(state="attached", timeout=WAIT_SECONDS * 1000)
                 page.get_by_label("Die KI darf Links öffnen und im Web suchen").uncheck()
                 page.locator(".toast", has_text="Internetzugriff ausgeschaltet.").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertFalse(self.server.settings.internet())
@@ -1443,7 +1454,7 @@ class BrowserTests(ServerTestCase):
             try:
                 page = browser.new_page(locale="de-DE")
                 page.goto(self.server.launch_url)
-                page.wait_for_function("() => document.getElementById('info-version').textContent !== ''")
+                wait_in_page(page, "document.getElementById('info-version').textContent !== ''")
                 self.assertTrue(page.locator("#update-open").is_hidden())
                 page.get_by_role("button", name="Info").click()
                 self.assertEqual(page.locator("#info-version").inner_text(), "Version " + REPO_MANIFEST["cmg"])
