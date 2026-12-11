@@ -71,6 +71,15 @@ class SceneBuildingTests(unittest.TestCase):
         self.assertEqual(len(scenes[0]["sprechertext"]), 2)
         self.assertEqual(scenes[1]["sprechertext"], ["Die Sonne beleuchtet eine Hälfte."])
 
+    def test_unusable_scenes_of_the_animation_fall_back_to_the_narration(self):
+        own = [{"name": "Kaputt", "start": None}, {"name": "Zu spät", "start": 99}]
+        scenes = szenen.build_scenes({"szenen": own, "abschnitte": SECTIONS}, 10.0)
+        self.assertEqual([scene["name"] for scene in scenes], ["Szene 1: Aufhänger", "Szene 2: Die helle Hälfte"])
+
+    def test_spoken_single_word_titles_stay_listed_as_texts(self):
+        kept = szenen.without_spoken(["Mond", "Warum hat der Mond"], ["Warum hat der Mond Phasen?"])
+        self.assertEqual(kept, ["Mond"])
+
     def test_page_without_scene_information_has_no_scenes(self):
         for nothing in ({"szenen": None, "abschnitte": None}, {}, None, {"szenen": [], "abschnitte": []}):
             self.assertEqual(szenen.build_scenes(nothing, 10.0), [])
@@ -196,6 +205,19 @@ class StudioScenesTests(unittest.TestCase):
         self.assertEqual((len(scenes[0]["texts"]), len(scenes[0]["texts"][0])), (12, 80))
         szenen.sidecar(self.video).write_bytes(b"x" * (media_files.MAX_SCENES_BYTES + 1))
         self.assertNotIn("scenes", self.listed())
+        # Nichts davon darf die Dateiliste zum Absturz bringen oder ungültiges JSON erzeugen.
+        huge = "9" * 400
+        for hostile in ('{"dauer": 8, "szenen": [{"name": "A", "start": 0, "ende": NaN}]}',
+                        '{"dauer": Infinity, "szenen": [{"name": "A", "start": 0, "ende": 2}]}',
+                        '{"dauer": %s, "szenen": [{"name": "A", "start": 0, "ende": 2}]}' % huge,
+                        '{"dauer": 8, "szenen": [{"name": "A", "start": 0, "ende": %s}]}' % huge,
+                        '{"dauer": 8, "szenen": [{"name": "  ", "start": 0, "ende": 2}]}',
+                        "[" * 100000):
+            self.write(hostile)
+            json.dumps(self.listed(), allow_nan=False)
+            self.assertNotIn("scenes", self.listed(), hostile[:60])
+        self.write('{"dauer": 8, "szenen": [{"name": "A", "start": 0, "ende": %s}, {"name": "B", "start": 1, "ende": 2}]}' % huge)
+        self.assertEqual([scene["name"] for scene in self.listed()["scenes"]], ["B"])
 
 
 if __name__ == "__main__":

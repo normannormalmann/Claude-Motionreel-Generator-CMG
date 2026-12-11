@@ -38,6 +38,14 @@ def main():
         emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "dienst={} schluessel={} sprache={}".format(
             os.environ.get("CMG_TTS_DIENST"), len(os.environ.get("GEMINI_API_KEY", "")),
             os.environ.get("CMG_TTS_SPRACHE"))}]}})
+    if "internet" in message:
+        # Zeigt, ob das Studio der KI die Web-Werkzeuge erlaubt.
+        allowed = args[args.index("--allowedTools") + 1:] if "--allowedTools" in args else []
+        allowed = allowed[:allowed.index("--disallowedTools")] if "--disallowedTools" in allowed else allowed
+        emit({"type": "assistant", "message": {"content": [
+            {"type": "text", "text": "web={}".format("an" if "WebFetch" in allowed else "aus")},
+            {"type": "tool_use", "name": "WebFetch", "input": {"url": "https://www.example.com/seite?x=1"}},
+            {"type": "tool_use", "name": "WebSearch", "input": {"query": "Animationsstile"}}]}})
     if "werkzeuge" in message:
         # Typische Schritte eines echten Laufs: bauen, prüfen, rendern.
         python = '"C:/venv/python.exe"'

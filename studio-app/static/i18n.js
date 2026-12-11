@@ -330,6 +330,14 @@
     'In der Szene {0} von {1}, beim Satz „{2}“: ': 'In the scene {0} of {1}, at the sentence "{2}": ',
     'In der Szene {0} von {1}, beim Text „{2}“: ': 'In the scene {0} of {1}, at the text "{2}": ',
     // Einstellungen
+    'Internet': 'Internet',
+    'Die KI darf Links öffnen und im Web suchen': 'The AI may open links and search the web',
+    'Zum Beispiel, um eine Webseite als Vorlage für Farben, Texte oder Stil anzusehen. Gilt ab dem nächsten Auftrag. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf diesem Rechner mit deinen Rechten.':
+      'For example to look at a website as a reference for colours, texts or style. Applies from the next request. Only open pages you trust: the AI reads foreign content there and works on this computer with your rights.',
+    'Internetzugriff eingeschaltet.': 'Internet access switched on.',
+    'Internetzugriff ausgeschaltet.': 'Internet access switched off.',
+    'Unbekannte Einstellung für den Internetzugriff.': 'Unknown setting for internet access.',
+    'Öffnet die Webseite: {0}': 'Opens the web page: {0}',
     'Einstellungen': 'Settings',
     'Standardstimme': 'Default voice',
     'Probe hören': 'Play sample',

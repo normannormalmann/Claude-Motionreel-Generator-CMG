@@ -1,6 +1,7 @@
 """Dateien im Studio-Ordner: Auflisten, sichere Namen, Uploads, Byte-Bereiche."""
 
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -39,7 +40,14 @@ class UploadError(Exception):
 
 
 def _number(value):
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    """Eine endliche Zahl oder None – auch für NaN, Unendlich und Zahlen, die nicht in eine Kommazahl passen."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def _strings(values, limit, count):
@@ -57,7 +65,7 @@ def read_scenes(video_path):
         if path.stat().st_size > MAX_SCENES_BYTES:
             return None
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     data = data if isinstance(data, dict) else {}
     duration = _number(data.get("dauer"))
@@ -67,7 +75,7 @@ def read_scenes(video_path):
     for entry in data["szenen"][:MAX_SCENES]:
         entry = entry if isinstance(entry, dict) else {}
         start, end = _number(entry.get("start")), _number(entry.get("ende"))
-        if not isinstance(entry.get("name"), str) or start is None or end is None:
+        if not isinstance(entry.get("name"), str) or not entry["name"].strip() or start is None or end is None:
             continue
         start, end = max(0.0, start), min(end, duration)
         if end <= start or (scenes and start < scenes[-1]["end"]):

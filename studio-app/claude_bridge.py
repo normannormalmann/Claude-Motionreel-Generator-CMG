@@ -75,6 +75,7 @@ class StudioBridge:
         self._stopped = False
         # Zusätzliche Umgebungsvariablen für die KI (z. B. die Einstellungen der Sprecherstimme).
         self.extra_environment = dict
+        self.internet_allowed = lambda: False
         self.progress = RenderProgress(data_dir)
 
     # ------------------------------------------------------------ Persistenz
@@ -200,7 +201,8 @@ class StudioBridge:
         try:
             for base in (self.exports_dir, self.projects_dir):
                 (base / self.folder).mkdir(parents=True, exist_ok=True)
-            args = command + engine.chat_args(model, self.sessions.get(engine.key), self.folder, lang)
+            args = command + engine.chat_args(model, self.sessions.get(engine.key), self.folder, lang,
+                                              self.internet_allowed() is True)
             self._process = subprocess.Popen(
                 args, cwd=str(self.studio_dir), env=dict(ps.tool_environment(), **self.extra_environment(), **self.progress.environment()),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

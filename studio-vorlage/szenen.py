@@ -19,6 +19,7 @@ MAX_SPOKEN_CHARS = 400
 MAX_TEXTS = 12
 MAX_TEXT_CHARS = 80
 MIN_TEXT_CHARS = 2
+SUBTITLE_WORDS = 3  # ab so vielen Wörtern gilt ein mitgesprochener Text als Untertitel
 MIN_SCENE_SECONDS = 0.05
 SAMPLE_POINTS = (0.3, 0.6, 0.9)  # Stellen innerhalb einer Szene, an denen die Texte im Bild gelesen werden
 VISIBLE_OPACITY = 0.6
@@ -29,7 +30,7 @@ PAGE_SCENES = """
   const own = Array.isArray(window.SZENEN) ? window.SZENEN.map((s) => (
     { name: String((s && s.name) || ''), start: number(s && s.start) })) : null;
   const timeline = window.ZEITLEISTE && Array.isArray(window.ZEITLEISTE.abschnitte)
-    ? window.ZEITLEISTE.abschnitte.map((a) => (
+    ? window.ZEITLEISTE.abschnitte.filter((a) => a && typeof a === 'object').map((a) => (
       { szene: String(a.szene || ''), text: String(a.text || ''), start: number(a.start), ende: number(a.ende) }))
     : null;
   return { szenen: own, abschnitte: timeline };
@@ -117,7 +118,8 @@ def build_scenes(page_data, duration):
     page_data = page_data if isinstance(page_data, dict) else {}
     sections = [section for section in page_data.get("abschnitte") or [] if isinstance(section, dict)]
     own = [scene for scene in page_data.get("szenen") or [] if isinstance(scene, dict)]
-    scenes = bounded(own or scenes_from_sections(sections), duration)
+    # Eigene Szenen der Animation gehen vor; sind sie alle unbrauchbar, gelten die der Sprecherstimme.
+    scenes = bounded(own, duration) or bounded(scenes_from_sections(sections), duration)
     for section in sections:
         start = section.get("start")
         home = next((scene for scene in scenes if start is not None and scene["start"] <= start < scene["ende"]), None)
@@ -132,7 +134,9 @@ def without_spoken(texts, spoken):
     narration = " ".join(spoken).lower()
     result = []
     for text in (clean(text, MAX_TEXT_CHARS) for text in texts):
-        if len(text) < MIN_TEXT_CHARS or text in result or (narration and text.lower() in narration):
+        # Ein einzelnes Wort, das auch gesprochen wird, ist meist ein Titel im Bild und bleibt.
+        is_subtitle = len(text.split()) >= SUBTITLE_WORDS and text.lower() in narration
+        if len(text) < MIN_TEXT_CHARS or text in result or is_subtitle:
             continue
         result.append(text)
     return result[:MAX_TEXTS]

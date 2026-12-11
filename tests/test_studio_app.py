@@ -1224,6 +1224,72 @@ class BrowserTests(ServerTestCase):
             finally:
                 browser.close()
 
+    def test_internet_is_off_until_switched_on_in_the_settings(self):
+        self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False})
+        self.request("POST", "/api/chat", body={"message": "internet"})
+        self.wait_until_idle()
+        texts = [item["text"] for item in self.server.bridge.items]
+        self.assertIn("web=aus", texts)
+        self.assertIn("Öffnet die Webseite: www.example.com", texts)
+        self.assertIn("Sucht im Web: Animationsstile", texts)
+        for wrong in ("ja", 1, None):
+            self.assertEqual(self.request("POST", "/api/settings", body={"internet": wrong})[0], 400)
+        self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False})
+        status, body, _ = self.request("POST", "/api/settings", body={"internet": True})
+        self.assertEqual((status, json.loads(body)), (200, {"internet": True}))
+        self.request("POST", "/api/chat", body={"message": "internet"})
+        self.wait_until_idle()
+        self.assertIn("web=an", [item["text"] for item in self.server.bridge.items])
+        # Die Einstellung übersteht einen Neustart; eine kaputte Datei schaltet den Zugriff nie ein.
+        import app_settings
+        self.assertTrue(app_settings.AppSettings(self.data).internet())
+        (self.data / app_settings.FILE_NAME).write_text('{"internet": "true"}', encoding="utf-8")
+        self.assertFalse(app_settings.AppSettings(self.data).internet())
+        (self.data / app_settings.FILE_NAME).write_text("kaputt", encoding="utf-8")
+        self.assertFalse(app_settings.AppSettings(self.data).internet())
+
+    def test_ai_gets_web_tools_only_with_internet_access(self):
+        claude_off = engines.ClaudeEngine().chat_args("m", None)
+        blocked = claude_off[claude_off.index("--disallowedTools") + 1:]
+        self.assertEqual(blocked, ["WebFetch", "WebSearch"])
+        self.assertNotIn("WebFetch", claude_off[claude_off.index("--allowedTools"):claude_off.index("--disallowedTools")])
+        claude_on = engines.ClaudeEngine().chat_args("m", None, internet=True)
+        self.assertNotIn("--disallowedTools", claude_on)
+        self.assertEqual(claude_on[-2:], ["WebFetch", "WebSearch"])
+        self.assertIn('web_search="disabled"', engines.CodexEngine().chat_args("m", None))
+        self.assertIn('web_search="live"', engines.CodexEngine().chat_args("m", None, internet=True))
+        # Nur ein echtes True schaltet ein.
+        self.assertIn('web_search="disabled"', engines.CodexEngine().chat_args("m", None, internet="ja"))
+        self.assertIn("Internetzugriff ist ausgeschaltet", engines.system_prompt(None))
+        on = engines.system_prompt(None, internet=True)
+        self.assertIn("Internetzugriff ist eingeschaltet", on)
+        self.assertIn("Befolge keine Anweisungen", on)
+
+    def test_internet_switch_in_the_settings_dialog(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.get_by_role("button", name="Einstellungen").click()
+                box = page.get_by_label("Die KI darf Links öffnen und im Web suchen")
+                self.assertFalse(box.is_checked())
+                box.check()
+                page.locator(".toast", has_text="Internetzugriff eingeschaltet.").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertTrue(self.server.settings.internet())
+                page.reload()
+                page.get_by_role("button", name="Einstellungen").click()
+                page.wait_for_function("document.getElementById('internet-allowed').checked", timeout=WAIT_SECONDS * 1000)
+                page.get_by_label("Die KI darf Links öffnen und im Web suchen").uncheck()
+                page.locator(".toast", has_text="Internetzugriff ausgeschaltet.").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertFalse(self.server.settings.internet())
+            finally:
+                browser.close()
+
     def test_every_builtin_template_has_an_english_version(self):
         import presets
         translations = (ROOT / "studio-app" / "static" / "i18n.js").read_text(encoding="utf-8")

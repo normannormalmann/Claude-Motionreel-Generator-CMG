@@ -41,7 +41,7 @@ CODEX_VERSION=""
 PINNED_PACKAGES=()
 PINNED_VOICE_PACKAGES=()
 VERSIONS_FILE=""
-APP_FILES=(studio_app.py claude_bridge.py engines.py conversations.py stop_studio.py updates.py update_runner.py voice_settings.py voice_tools.py progress.py platform_support.py media_files.py presets.py make_icon.py static/index.html static/app.css static/app.js static/i18n.js static/presets.js static/progress.js static/timeline.js static/feedback.js static/settings.js static/favicon.png static/apple-touch-icon.png)
+APP_FILES=(studio_app.py claude_bridge.py engines.py conversations.py stop_studio.py updates.py update_runner.py voice_settings.py voice_tools.py app_settings.py progress.py platform_support.py media_files.py presets.py make_icon.py static/index.html static/app.css static/app.js static/i18n.js static/presets.js static/progress.js static/timeline.js static/feedback.js static/settings.js static/favicon.png static/apple-touch-icon.png)
 
 SCRIPT_DIR=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
