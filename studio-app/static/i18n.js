@@ -329,6 +329,18 @@
     'In der Szene {0} von {1}: ': 'In the scene {0} of {1}: ',
     'In der Szene {0} von {1}, beim Satz „{2}“: ': 'In the scene {0} of {1}, at the sentence "{2}": ',
     'In der Szene {0} von {1}, beim Text „{2}“: ': 'In the scene {0} of {1}, at the text "{2}": ',
+    // Stil-Auswahl
+    'Stil wählen': 'Choose a style',
+    'Zeigt Stile mit Vorschaubild zur Auswahl': 'Shows styles with a preview image to choose from',
+    'Ein Klick übernimmt den Stil in deinen Auftrag. Die Bilder zeigen die Richtung; dein Video bekommt eigene Inhalte.':
+      'One click adds the style to your request. The pictures show the direction; your video gets its own content.',
+    'Stil suchen …': 'Search styles …',
+    'Stil suchen': 'Search styles',
+    'Art des Stils': 'Kind of style',
+    'Kein Stil passt zu dieser Suche.': 'No style matches this search.',
+    'Stil aus dem Auftrag entfernen': 'Remove the style from the request',
+    'Stil: {0} – {1}': 'Style: {0} – {1}',
+    'Stil übernommen: {0}': 'Style added: {0}',
     // Einstellungen
     'Internet': 'Internet',
     'Die KI darf Links öffnen und im Web suchen': 'The AI may open links and search the web',

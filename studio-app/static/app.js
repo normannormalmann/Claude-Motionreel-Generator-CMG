@@ -740,6 +740,7 @@
     if (result === 'missing' && currentEngine() !== 'claude') { $('model').value = DEFAULT_MODEL; checkLogin(false); }
   });
   Feedback.init({ prompt: $('prompt'), toast });
+  window.CMGStyles.init({ prompt: $('prompt'), toast });
   window.CMGSettings.init({ api, postJson, toast });
   refreshFiles();
   checkUpdate(false);

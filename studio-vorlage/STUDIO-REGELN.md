@@ -47,6 +47,16 @@ Kein Plan nötig bei kurzen Videos ohne Sprecher, bei Änderungen an einem beste
 - **Sichere Zone.** Alles Wichtige in den inneren 90 % des Bildes, Text und Untertitel in den inneren 80 %.
 - **Schrift.** Höchstens zwei Schriftfamilien. Schriften lokal einbinden (Datei in `assets` oder Systemschrift), nie aus dem Internet laden.
 
+## Stil
+
+Steht im Auftrag eine Zeile „Stil: <Name> – <Beschreibung>“, hat die Person diesen Stil in der Stil-Auswahl des Studios gewählt.
+
+- Setze ihn im ganzen Video durch: Farben, Linien, Flächen, Texturen, Schrift und die Art der Bewegung passen dazu. Mische keinen zweiten Stil hinein.
+- Baue den Stil mit HTML, CSS und SVG nach (zum Beispiel SVG-Filter für Papier, Kreide oder Aquarell, Muster für Rasterpunkte, Verläufe für 3D- und Knet-Look). Lade dafür nichts aus dem Internet.
+- Auch die Bewegung gehört zum Stil: Knet- und Papierschnitt-Look ruckeln leicht (zum Beispiel 12 Schritte pro Sekunde über gerundete Zeit), Whiteboard und Strichzeichnung zeichnen sich auf, Pixel Art springt in ganzen Pixeln.
+- Lesbarkeit geht vor: Texte bleiben auch im gewählten Stil gut lesbar.
+- Nenne den Stil im Ablaufplan, damit die Person ihn bestätigen kann. Markenfarben oder ein Logo aus dem Auftrag bleiben erhalten und werden in den Stil eingepasst.
+
 ## Änderungen an einer Szene
 
 Die Person wählt Stellen in der Zeitleiste des Studios aus. Der Auftrag beginnt dann zum Beispiel mit „In der Szene „Szene 2: Die helle Hälfte“ (0:05–0:10) von mond_vorschau.mp4, beim Text „Halbmond“:“.

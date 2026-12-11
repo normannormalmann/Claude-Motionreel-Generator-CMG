@@ -176,6 +176,14 @@ In the same place you choose the **language** of the voice: German, English or "
 
 If you change a sentence, only that section is spoken again.
 
+### Choose a style
+
+Below the input field, **"Choose a style"** opens an overview of 38 styles, each with a small preview image: from flat design, Bauhaus and neon through comic, manga, watercolour and pixel art to whiteboard, blueprint and infographic. You can search and filter by kind. One click writes the style into your request; another style replaces it.
+
+### Internet access
+
+By default the AI works without the internet. Under **"Settings"** you can allow it to open links and search the web, for example to look at a website as a reference. Only open pages you trust: the AI reads foreign content there and works on your computer with your rights.
+
 ### Progress and feedback
 
 While the AI works, a bar above the input field shows where it is: **Plan → Voice → Build → Check → Render**. During rendering you see how many frames are done.

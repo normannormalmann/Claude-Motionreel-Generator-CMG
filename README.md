@@ -162,6 +162,14 @@ Dort wählst du auch die **Sprache** der Stimme: Deutsch, Englisch oder „Wie d
 
 Ändert sich ein Satz, wird nur dieser Abschnitt neu gesprochen.
 
+### Stil wählen
+
+Unter dem Eingabefeld öffnet **„Stil wählen“** eine Übersicht mit 38 Stilen, jeder mit kleinem Vorschaubild: von Flat Design, Bauhaus und Neon über Comic, Manga, Aquarell und Pixel Art bis zu Whiteboard, Blaupause und Infografik. Du kannst suchen und nach Art filtern. Ein Klick schreibt den Stil in deinen Auftrag (z. B. „Stil: Aquarell – weich verlaufende Farbflächen …“); ein anderer Stil ersetzt ihn.
+
+### Internetzugriff
+
+Standardmäßig arbeitet die KI ohne Internet. Unter **„Einstellungen“** kannst du erlauben, dass sie Links öffnet und im Web sucht, zum Beispiel um sich eine Webseite als Vorlage anzusehen. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf deinem Rechner mit deinen Rechten.
+
 ### Fortschritt und Rückmeldung
 
 Während die KI arbeitet, zeigt eine Leiste über dem Eingabefeld, wo sie gerade steht: **Planen → Stimme → Bauen → Prüfen → Rendern**. Beim Rendern siehst du, wie viele Bilder schon fertig sind.

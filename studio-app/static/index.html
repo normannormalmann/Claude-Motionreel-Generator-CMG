@@ -72,6 +72,7 @@
         <div class="templates" id="templates" aria-label="Vorlagen"></div>
         <textarea id="prompt" rows="4" placeholder="Zum Beispiel: Erstelle ein 10-Sekunden-Intro für mein Café „Bohne & Blatt“ in warmen Farben …"></textarea>
         <div class="composer-row">
+          <button class="ghost small" id="style-open" type="button" title="Zeigt Stile mit Vorschaubild zur Auswahl">Stil wählen</button>
           <span class="hint">Strg/⌘ + Enter zum Senden</span>
           <button class="primary" id="send" type="submit">Senden</button>
         </div>
@@ -148,6 +149,23 @@
       <p class="fine">Claude und Claude Code sind Produkte von Anthropic, ChatGPT und Codex sind Produkte von OpenAI. CMG ist ein unabhängiges Projekt und steht mit keinem der beiden Unternehmen in Verbindung.</p>
       <div class="dialog-actions">
         <button class="primary" id="info-close" type="button">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="style-picker" hidden>
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="style-title">
+      <h2 id="style-title">Stil wählen</h2>
+      <p class="fine">Ein Klick übernimmt den Stil in deinen Auftrag. Die Bilder zeigen die Richtung; dein Video bekommt eigene Inhalte.</p>
+      <div class="style-tools">
+        <input id="style-search" type="search" placeholder="Stil suchen …" aria-label="Stil suchen" autocomplete="off">
+        <div class="style-cats" id="style-cats" role="group" aria-label="Art des Stils"></div>
+      </div>
+      <div class="style-grid" id="style-grid"></div>
+      <p class="fine" id="style-empty" hidden>Kein Stil passt zu dieser Suche.</p>
+      <div class="dialog-actions">
+        <button class="ghost" id="style-clear" type="button">Stil aus dem Auftrag entfernen</button>
+        <button class="primary" id="style-close" type="button">Schließen</button>
       </div>
     </div>
   </div>
@@ -311,6 +329,8 @@
   <script src="/static/i18n.js"></script>
   <script src="/static/presets.js"></script>
   <script src="/static/progress.js"></script>
+  <script src="/static/styles-data.js"></script>
+  <script src="/static/styles.js"></script>
   <script src="/static/timeline.js"></script>
   <script src="/static/feedback.js"></script>
   <script src="/static/settings.js"></script>

@@ -1290,6 +1290,80 @@ class BrowserTests(ServerTestCase):
             finally:
                 browser.close()
 
+    def test_style_is_chosen_from_the_gallery_and_replaces_the_previous_one(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE", viewport={"width": 1400, "height": 900})
+                page.goto(self.server.launch_url)
+                page.locator("#prompt").fill("Ein Intro für mein Café.")
+                page.get_by_role("button", name="Stil wählen").click()
+                cards = page.locator(".style-card")
+                self.assertEqual(cards.count(), 38)
+                # Jede Karte zeigt ihren eigenen Ausschnitt des Vorschaubilds.
+                positions = page.evaluate("[...document.querySelectorAll('.style-thumb')].map(e => e.style.backgroundPosition)")
+                self.assertEqual(len(set(positions)), 38)
+                self.assertTrue(page.evaluate(
+                    "fetch('/static/styles.jpg').then(r => r.ok && r.headers.get('content-type') === 'image/jpeg')"))
+                page.locator("#style-search").fill("aqua")
+                self.assertEqual(cards.all_inner_texts()[0].split("\n")[0], "Aquarell")
+                self.assertEqual(cards.count(), 1)
+                cards.first.click()
+                self.assertTrue(page.locator("#style-picker").is_hidden())
+                value = page.locator("#prompt").input_value()
+                self.assertTrue(value.startswith("Ein Intro für mein Café.\nStil: Aquarell – weich verlaufende"), value)
+                # Ein zweiter Stil ersetzt den ersten; der gewählte ist in der Übersicht markiert.
+                page.get_by_role("button", name="Stil wählen").click()
+                self.assertEqual(page.locator(".style-card.is-chosen strong").inner_text(), "Aquarell")
+                page.get_by_role("button", name="Erklären & Daten").click()
+                self.assertEqual(cards.count(), 7)
+                page.locator(".style-card", has_text="Whiteboard").click()
+                value = page.locator("#prompt").input_value()
+                self.assertEqual(value.count("Stil: "), 1)
+                self.assertIn("\nStil: Whiteboard – ", value)
+                page.get_by_role("button", name="Stil wählen").click()
+                page.locator("#style-search").fill("gibtesnicht")
+                self.assertTrue(page.locator("#style-empty").is_visible())
+                page.get_by_role("button", name="Stil aus dem Auftrag entfernen").click()
+                self.assertEqual(page.locator("#prompt").input_value(), "Ein Intro für mein Café.")
+                page.keyboard.press("Escape")
+                self.assertTrue(page.locator("#style-picker").is_hidden())
+                english = browser.new_page(locale="en-US")
+                english.goto(self.server.launch_url)
+                english.get_by_role("button", name="Choose a style").click()
+                english.locator(".style-card", has_text="Watercolour").click()
+                self.assertTrue(english.locator("#prompt").input_value().startswith("Style: Watercolour – softly"))
+            finally:
+                browser.close()
+
+    def test_style_list_is_complete_and_matches_the_preview_image(self):
+        text = (ROOT / "studio-app" / "static" / "styles-data.js").read_text(encoding="utf-8")
+        data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        styles = data["styles"]
+        self.assertEqual(len({style["id"] for style in styles}), len(styles))
+        categories = {category["id"] for category in data["categories"]}
+        for style in styles:
+            self.assertIn(style["cat"], categories)
+            for language in ("de", "en"):
+                self.assertTrue(style[language]["name"].strip() and style[language]["look"].strip(), style["id"])
+                self.assertNotIn(" – ", style[language]["name"])
+        self.assertEqual(len({style["de"]["name"] for style in styles}), len(styles))
+        drawings = (ROOT / "dev" / "stilbilder" / "zeichnen.js").read_text(encoding="utf-8")
+        for style in styles:
+            self.assertRegex(drawings, r"\n    {}: \(\) =>".format(style["id"]))
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow nicht installiert")
+        rows = -(-len(styles) // data["columns"])
+        with Image.open(ROOT / "studio-app" / "static" / "styles.jpg") as image:
+            self.assertAlmostEqual(image.width / image.height,
+                                   data["columns"] * data["cell"][0] / (rows * data["cell"][1]), delta=0.01)
+
     def test_every_builtin_template_has_an_english_version(self):
         import presets
         translations = (ROOT / "studio-app" / "static" / "i18n.js").read_text(encoding="utf-8")
