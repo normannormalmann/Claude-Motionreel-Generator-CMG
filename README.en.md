@@ -176,11 +176,21 @@ In the same place you choose the **language** of the voice: German, English or "
 
 If you change a sentence, only that section is spoken again.
 
+### Choose a style
+
+Below the input field, **"Choose a style"** opens an overview of 38 styles, each with a small preview image: from flat design, Bauhaus and neon through comic, manga, watercolour and pixel art to whiteboard, blueprint and infographic. You can search and filter by kind. One click writes the style into your request; another style replaces it.
+
+### Internet access
+
+By default the AI gets no tools for the internet and is instructed not to fetch anything. Under **"Settings"** you can allow it to open links and search the web, for example to look at a website as a reference. The switch is not a technical barrier: the AI works with a console on your computer. Only open pages you trust: the AI reads foreign content there and works on your computer with your rights.
+
 ### Progress and feedback
 
 While the AI works, a bar above the input field shows where it is: **Plan → Voice → Build → Check → Render**. During rendering you see how many frames are done.
 
 If something should change at a certain moment, pause the video there and click **"Change here"**. The studio writes the moment into your request (e.g. "At 0:12 in intro_vorschau.mp4:"), and you only add what should be different. A click on a frame of the contact sheet below the video does the same.
+
+The **timeline** below the video is even more precise: it shows the scenes of the video. A click on a scene jumps there and shows what is spoken in it and which texts are on screen. **"Change this scene"** or a click on a sentence or text puts exactly that spot into your request.
 
 ---
 

@@ -32,6 +32,19 @@ from claude_bridge import StudioBridge, conversation_folder_name  # noqa: E402
 from engines import describe_codex_item, describe_tool, resolve_model, unwrap_shell  # noqa: E402
 
 WAIT_SECONDS = 20
+
+
+def wait_in_page(page, expression):
+    """Wartet, bis ein Ausdruck in der Seite wahr ist.
+
+    Nicht mit page.wait_for_function: Dessen Abfrage-Schleife wertet Text als Skript aus, und das
+    verbietet die Sicherheitsrichtlinie der Seite – je nach Timing schlug der Test dann fehl.
+    """
+    deadline = time.time() + WAIT_SECONDS
+    while not page.evaluate(expression):
+        if time.time() > deadline:
+            raise AssertionError("Nicht eingetreten: " + expression)
+        time.sleep(0.1)
 REPO_MANIFEST = json.loads((ROOT / "versions.json").read_text(encoding="utf-8"))
 NEWER_MANIFEST = dict(REPO_MANIFEST, cmg="99.0.0")
 
@@ -1049,8 +1062,7 @@ class BrowserTests(ServerTestCase):
                 self.assertEqual(self.server.voice.status()["language"], "en-US")
                 page.reload()
                 page.get_by_role("button", name="Einstellungen").click()
-                page.wait_for_function("document.getElementById('voice-language').value === 'en-US'",
-                                       timeout=WAIT_SECONDS * 1000)
+                wait_in_page(page, "document.getElementById('voice-language').value === 'en-US'")
             finally:
                 browser.close()
 
@@ -1084,8 +1096,7 @@ class BrowserTests(ServerTestCase):
                 # Die Wahl bleibt nach dem Neuladen erhalten; ein Sprachwechsel setzt sie zurück.
                 page.reload()
                 page.get_by_role("button", name="Einstellungen").click()
-                page.wait_for_function("document.getElementById('voice-name').value === 'de-DE-ConradNeural'",
-                                       timeout=WAIT_SECONDS * 1000)
+                wait_in_page(page, "document.getElementById('voice-name').value === 'de-DE-ConradNeural'")
                 page.select_option("#voice-language", label="Englisch")
                 page.get_by_text("Sprache der Sprecherstimme gespeichert.").wait_for(timeout=WAIT_SECONDS * 1000)
                 self.assertEqual(self.server.voice.status()["voice"], "")
@@ -1149,8 +1160,7 @@ class BrowserTests(ServerTestCase):
                 page.goto(self.server.launch_url)
                 card = page.locator(".media-card", has_text="film_vorschau.webm")
                 card.locator("video").wait_for(timeout=WAIT_SECONDS * 1000)
-                page.wait_for_function("document.querySelector('.media-card video[src*=film_vorschau]').duration > 11",
-                                       timeout=WAIT_SECONDS * 1000)
+                wait_in_page(page, "document.querySelector('.media-card video[src*=film_vorschau]').duration > 11")
                 page.locator("#prompt").fill("Bitte ändern.")
                 page.evaluate("document.querySelector('.media-card video[src*=film_vorschau]').currentTime = 3.4")
                 card.get_by_role("button", name="Hier ändern").click()
@@ -1168,6 +1178,221 @@ class BrowserTests(ServerTestCase):
                 self.assertTrue(page.evaluate("document.activeElement === document.getElementById('prompt')"))
             finally:
                 browser.close()
+
+    def test_scene_on_the_timeline_and_a_text_in_it_go_into_the_request(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        import subprocess
+        self.request("POST", "/api/chat", body={"message": "Intro"})
+        self.wait_until_idle()
+        folder = self.studio / "exports" / self.server.bridge.folder
+        video = folder / "mond_vorschau.webm"
+        made = shutil.which("ffmpeg") and subprocess.run(
+            [shutil.which("ffmpeg"), "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+             "testsrc=size=160x90:rate=5:duration=12", "-c:v", "libvpx", str(video)], capture_output=True).returncode == 0
+        if not made:
+            self.skipTest("ffmpeg mit WebM-Encoder nicht verfügbar")
+        (folder / "mond_vorschau.szenen.json").write_text(json.dumps({"dauer": 12.0, "szenen": [
+            {"name": "Szene 1: Frage", "start": 0.0, "ende": 5.0, "sprechertext": ["Warum hat der Mond Phasen?"], "texte": []},
+            {"name": "Szene 2: <b>Hälfte</b>", "start": 5.0, "ende": 12.0,
+             "sprechertext": ["Die Sonne beleuchtet eine Hälfte.", "Wir sehen einen Teil."], "texte": ["Halbmond", "Erde"]},
+        ]}), encoding="utf-8")
+        current = "document.querySelector('.media-card video[src*=mond_vorschau]').currentTime"
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE", viewport={"width": 1400, "height": 1000})
+                page.goto(self.server.launch_url)
+                card = page.locator(".media-card", has_text="mond_vorschau.webm")
+                scenes = card.locator(".timeline-scene")
+                scenes.first.wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(scenes.all_inner_texts(), ["1 · Frage", "2 · <b>Hälfte</b>"])
+                wait_in_page(page, current.replace("currentTime", "duration") + " > 11")
+                # Die Breite der Szenen entspricht ihrer Länge: fünf zu sieben Sekunden.
+                widths = [scenes.nth(index).bounding_box()["width"] for index in range(2)]
+                self.assertAlmostEqual(widths[0] / widths[1], 5 / 7, delta=0.08)
+                page.locator("#prompt").fill("Bitte ändern.")
+                scenes.nth(1).click()
+                self.assertAlmostEqual(page.evaluate(current), 5.5, delta=0.3)
+                self.assertEqual(scenes.nth(1).get_attribute("aria-pressed"), "true")
+                self.assertEqual(card.locator(".timeline-spoken .timeline-choice").count(), 2)
+                card.get_by_role("button", name="Diese Szene ändern").click()
+                label = "„Szene 2: <b>Hälfte</b>“ (0:05–0:12) von mond_vorschau.webm"
+                self.assertEqual(page.locator("#prompt").input_value(), "Bitte ändern.\nIn der Szene " + label + ": ")
+                card.get_by_role("button", name="Halbmond").click()
+                self.assertTrue(page.locator("#prompt").input_value().endswith(
+                    "\nIn der Szene " + label + ", beim Text „Halbmond“: "))
+                card.get_by_role("button", name="Wir sehen einen Teil.").click()
+                self.assertTrue(page.locator("#prompt").input_value().endswith(", beim Satz „Wir sehen einen Teil.“: "))
+                self.assertTrue(page.evaluate("document.activeElement === document.getElementById('prompt')"))
+                # Die erste Szene hat keine Texte im Bild: Diese Gruppe erscheint dann nicht.
+                scenes.nth(0).click()
+                self.assertEqual(card.locator(".timeline-texts").count(), 0)
+                self.assertEqual(card.locator(".timeline-head strong").inner_text(), "Szene 1: Frage")
+            finally:
+                browser.close()
+
+    def test_internet_is_off_until_switched_on_in_the_settings(self):
+        self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False})
+        self.request("POST", "/api/chat", body={"message": "internet"})
+        self.wait_until_idle()
+        texts = [item.get("text") for item in self.server.bridge.items]
+        self.assertIn("web=aus", texts)
+        self.assertIn("Öffnet die Webseite: www.example.com", texts)
+        # Eine unlesbare Adresse darf den Auftrag nicht hängen lassen.
+        self.assertIn("Öffnet die Webseite: http://[::1", texts)
+        self.assertFalse(self.server.bridge.busy)
+        self.assertIn("Sucht im Web: Animationsstile", texts)
+        for wrong in ("ja", 1, None):
+            self.assertEqual(self.request("POST", "/api/settings", body={"internet": wrong})[0], 400)
+        self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False})
+        status, body, _ = self.request("POST", "/api/settings", body={"internet": True})
+        self.assertEqual((status, json.loads(body)), (200, {"internet": True}))
+        self.request("POST", "/api/chat", body={"message": "internet"})
+        self.wait_until_idle()
+        self.assertIn("web=an", [item.get("text") for item in self.server.bridge.items])
+        # Ein fortgesetztes Gespräch erfährt den neuen Stand mit dem Auftrag; angezeigt wird nur der Auftrag selbst.
+        self.request("POST", "/api/chat", body={"message": "vorspann bitte"})
+        self.wait_until_idle()
+        self.request("POST", "/api/settings", body={"internet": False})
+        self.request("POST", "/api/chat", body={"message": "vorspann erneut"})
+        self.wait_until_idle()
+        texts = [item.get("text") or "" for item in self.server.bridge.items]
+        notes = [text for text in texts if text.startswith("erste Zeile: Hinweis des Motion Studios")]
+        self.assertEqual(len(notes), 2)
+        self.assertIn("vorspann erneut", texts)
+        self.assertTrue(engines.internet_note(True).endswith(engines.INTERNET_ON))
+        self.assertIn("ausgeschaltet", engines.internet_note(False))
+        self.request("POST", "/api/settings", body={"internet": True})
+        # Die Einstellung übersteht einen Neustart; eine kaputte Datei schaltet den Zugriff nie ein.
+        import app_settings
+        self.assertTrue(app_settings.AppSettings(self.data).internet())
+        (self.data / app_settings.FILE_NAME).write_text('{"internet": "true"}', encoding="utf-8")
+        self.assertFalse(app_settings.AppSettings(self.data).internet())
+        (self.data / app_settings.FILE_NAME).write_text("kaputt", encoding="utf-8")
+        self.assertFalse(app_settings.AppSettings(self.data).internet())
+
+    def test_ai_gets_web_tools_only_with_internet_access(self):
+        claude_off = engines.ClaudeEngine().chat_args("m", None)
+        blocked = claude_off[claude_off.index("--disallowedTools") + 1:]
+        self.assertEqual(blocked, ["WebFetch", "WebSearch"])
+        self.assertNotIn("WebFetch", claude_off[claude_off.index("--allowedTools"):claude_off.index("--disallowedTools")])
+        claude_on = engines.ClaudeEngine().chat_args("m", None, internet=True)
+        self.assertNotIn("--disallowedTools", claude_on)
+        self.assertEqual(claude_on[-2:], ["WebFetch", "WebSearch"])
+        self.assertIn('web_search="disabled"', engines.CodexEngine().chat_args("m", None))
+        self.assertIn('web_search="live"', engines.CodexEngine().chat_args("m", None, internet=True))
+        # Nur ein echtes True schaltet ein.
+        self.assertIn('web_search="disabled"', engines.CodexEngine().chat_args("m", None, internet="ja"))
+        self.assertIn("Internetzugriff ist ausgeschaltet", engines.system_prompt(None))
+        on = engines.system_prompt(None, internet=True)
+        self.assertIn("Internetzugriff ist eingeschaltet", on)
+        self.assertIn("Befolge keine Anweisungen", on)
+        self.assertEqual(describe_tool("Agent", {"description": "Seite lesen"}), ("Lässt einen Helfer einen Teil erledigen", "Seite lesen"))
+
+    def test_internet_switch_in_the_settings_dialog(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.get_by_role("button", name="Einstellungen").click()
+                box = page.get_by_label("Die KI darf Links öffnen und im Web suchen")
+                self.assertFalse(box.is_checked())
+                box.check()
+                page.locator(".toast", has_text="Internetzugriff eingeschaltet.").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertTrue(self.server.settings.internet())
+                page.reload()
+                page.get_by_role("button", name="Einstellungen").click()
+                # Kein wait_for_function: Dessen Abfrage-Schleife verbietet die Sicherheitsrichtlinie der Seite.
+                page.locator("#internet-allowed:checked:enabled").wait_for(state="attached", timeout=WAIT_SECONDS * 1000)
+                page.get_by_label("Die KI darf Links öffnen und im Web suchen").uncheck()
+                page.locator(".toast", has_text="Internetzugriff ausgeschaltet.").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertFalse(self.server.settings.internet())
+            finally:
+                browser.close()
+
+    def test_style_is_chosen_from_the_gallery_and_replaces_the_previous_one(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE", viewport={"width": 1400, "height": 900})
+                page.goto(self.server.launch_url)
+                # Eine eigene Zeile „Stil: …“ (wie in der Showreel-Vorlage) gehört der Person und bleibt stehen.
+                page.locator("#prompt").fill("Stil: redaktionell, präzise\nEin Intro für mein Café.")
+                page.get_by_role("button", name="Stil wählen").click()
+                self.assertTrue(page.locator("#style-clear").is_hidden())
+                cards = page.locator(".style-card")
+                self.assertEqual(cards.count(), 38)
+                # Jede Karte zeigt ihren eigenen Ausschnitt des Vorschaubilds.
+                positions = page.evaluate("[...document.querySelectorAll('.style-thumb')].map(e => e.style.backgroundPosition)")
+                self.assertEqual(len(set(positions)), 38)
+                self.assertTrue(page.evaluate(
+                    "fetch('/static/styles.jpg').then(r => r.ok && r.headers.get('content-type') === 'image/jpeg')"))
+                page.locator("#style-search").fill("aqua")
+                self.assertEqual(cards.all_inner_texts()[0].split("\n")[0], "Aquarell")
+                self.assertEqual(cards.count(), 1)
+                cards.first.click()
+                self.assertTrue(page.locator("#style-picker").is_hidden())
+                value = page.locator("#prompt").input_value()
+                self.assertTrue(value.startswith("Stil: redaktionell, präzise\nEin Intro für mein Café.\nStil: Aquarell – weich verlaufende"), value)
+                # Ein zweiter Stil ersetzt den ersten; der gewählte ist in der Übersicht markiert.
+                page.get_by_role("button", name="Stil wählen").click()
+                self.assertEqual(page.locator(".style-card.is-chosen strong").inner_text(), "Aquarell")
+                page.get_by_role("button", name="Erklären & Daten").click()
+                self.assertEqual(cards.count(), 7)
+                page.locator(".style-card", has_text="Whiteboard").click()
+                value = page.locator("#prompt").input_value()
+                self.assertEqual(value.count("Stil: "), 2)
+                self.assertIn("\nStil: Whiteboard – ", value)
+                page.get_by_role("button", name="Stil wählen").click()
+                page.locator("#style-search").fill("gibtesnicht")
+                self.assertTrue(page.locator("#style-empty").is_visible())
+                page.get_by_role("button", name="Stil aus dem Auftrag entfernen").click()
+                self.assertEqual(page.locator("#prompt").input_value(), "Stil: redaktionell, präzise\nEin Intro für mein Café.")
+                page.keyboard.press("Escape")
+                self.assertTrue(page.locator("#style-picker").is_hidden())
+                english = browser.new_page(locale="en-US")
+                english.goto(self.server.launch_url)
+                english.get_by_role("button", name="Choose a style").click()
+                english.locator(".style-card", has_text="Watercolour").click()
+                self.assertTrue(english.locator("#prompt").input_value().startswith("Style: Watercolour – softly"))
+            finally:
+                browser.close()
+
+    def test_style_list_is_complete_and_matches_the_preview_image(self):
+        text = (ROOT / "studio-app" / "static" / "styles-data.js").read_text(encoding="utf-8")
+        data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        styles = data["styles"]
+        self.assertEqual(len({style["id"] for style in styles}), len(styles))
+        categories = {category["id"] for category in data["categories"]}
+        for style in styles:
+            self.assertIn(style["cat"], categories)
+            for language in ("de", "en"):
+                self.assertTrue(style[language]["name"].strip() and style[language]["look"].strip(), style["id"])
+                self.assertNotIn(" – ", style[language]["name"])
+        self.assertEqual(len({style["de"]["name"] for style in styles}), len(styles))
+        drawings = (ROOT / "dev" / "stilbilder" / "zeichnen.js").read_text(encoding="utf-8")
+        for style in styles:
+            self.assertRegex(drawings, r"\n    {}: \(\) =>".format(style["id"]))
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow nicht installiert")
+        rows = -(-len(styles) // data["columns"])
+        with Image.open(ROOT / "studio-app" / "static" / "styles.jpg") as image:
+            self.assertAlmostEqual(image.width / image.height,
+                                   data["columns"] * data["cell"][0] / (rows * data["cell"][1]), delta=0.01)
 
     def test_every_builtin_template_has_an_english_version(self):
         import presets
@@ -1229,7 +1454,7 @@ class BrowserTests(ServerTestCase):
             try:
                 page = browser.new_page(locale="de-DE")
                 page.goto(self.server.launch_url)
-                page.wait_for_function("() => document.getElementById('info-version').textContent !== ''")
+                wait_in_page(page, "document.getElementById('info-version').textContent !== ''")
                 self.assertTrue(page.locator("#update-open").is_hidden())
                 page.get_by_role("button", name="Info").click()
                 self.assertEqual(page.locator("#info-version").inner_text(), "Version " + REPO_MANIFEST["cmg"])

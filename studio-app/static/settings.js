@@ -156,9 +156,35 @@
     stopSample();
   }
 
+  // ------------------------------------------------------------ Internet
+
+  async function loadInternet() {
+    const box = $('internet-allowed');
+    // Bis der gespeicherte Stand da ist, lässt sich nichts umschalten – sonst überschreibt die Antwort die Wahl.
+    box.disabled = true;
+    try {
+      box.checked = (await tools.api('/api/settings')).internet === true;
+    } catch (error) { /* Ohne Antwort bleibt der Schalter aus – das ist auch der Standard. */ }
+    box.disabled = false;
+  }
+
+  async function saveInternet() {
+    const box = $('internet-allowed');
+    const wanted = box.checked;
+    try {
+      const saved = await tools.postJson('/api/settings', { internet: wanted });
+      box.checked = saved.internet === true;
+      tools.toast(box.checked ? t('Internetzugriff eingeschaltet.') : t('Internetzugriff ausgeschaltet.'));
+    } catch (error) {
+      box.checked = !wanted;
+      tools.toast(error.message);
+    }
+  }
+
   async function open() {
     $('settings').hidden = false;
     $('settings-close').focus();
+    loadInternet();
     await loadVoice();
     loadVoices();
   }
@@ -169,6 +195,7 @@
     $('settings-close').addEventListener('click', close);
     $('settings').addEventListener('click', (event) => { if (event.target === $('settings')) close(); });
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+    $('internet-allowed').addEventListener('change', saveInternet);
     $('voice-service').addEventListener('change', chooseVoiceService);
     $('voice-language').addEventListener('change', () => saveVoice(
       { language: $('voice-language').value }, t('Sprache der Sprecherstimme gespeichert.')));

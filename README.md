@@ -162,11 +162,21 @@ Dort wählst du auch die **Sprache** der Stimme: Deutsch, Englisch oder „Wie d
 
 Ändert sich ein Satz, wird nur dieser Abschnitt neu gesprochen.
 
+### Stil wählen
+
+Unter dem Eingabefeld öffnet **„Stil wählen“** eine Übersicht mit 38 Stilen, jeder mit kleinem Vorschaubild: von Flat Design, Bauhaus und Neon über Comic, Manga, Aquarell und Pixel Art bis zu Whiteboard, Blaupause und Infografik. Du kannst suchen und nach Art filtern. Ein Klick schreibt den Stil in deinen Auftrag (z. B. „Stil: Aquarell – weich verlaufende Farbflächen …“); ein anderer Stil ersetzt ihn.
+
+### Internetzugriff
+
+Standardmäßig bekommt die KI keine Werkzeuge für das Internet und ist angewiesen, nichts abzurufen. Unter **„Einstellungen“** kannst du erlauben, dass sie Links öffnet und im Web sucht, zum Beispiel um sich eine Webseite als Vorlage anzusehen. Der Schalter ist keine technische Sperre: Die KI arbeitet mit einer Konsole auf deinem Rechner. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf deinem Rechner mit deinen Rechten.
+
 ### Fortschritt und Rückmeldung
 
 Während die KI arbeitet, zeigt eine Leiste über dem Eingabefeld, wo sie gerade steht: **Planen → Stimme → Bauen → Prüfen → Rendern**. Beim Rendern siehst du, wie viele Bilder schon fertig sind.
 
 Soll sich an einer bestimmten Stelle etwas ändern, halte das Video dort an und klicke auf **„Hier ändern“**. Das Studio schreibt die Stelle in den Auftrag (z. B. „Bei 0:12 in intro_vorschau.mp4:“), und du ergänzt nur noch, was anders werden soll. Genauso geht es mit einem Klick auf ein Bild der Kontaktübersicht unter dem Video.
+
+Noch genauer geht es mit der **Zeitleiste** unter dem Video: Sie zeigt die Szenen des Videos. Ein Klick auf eine Szene springt dorthin und zeigt, was darin gesprochen wird und welche Texte im Bild stehen. Mit **„Diese Szene ändern“** oder einem Klick auf einen Satz oder Text steht genau diese Stelle im Auftrag (z. B. „In der Szene „Szene 2: Die helle Hälfte“ (0:05–0:10) …, beim Text „Halbmond“:“).
 
 ---
 

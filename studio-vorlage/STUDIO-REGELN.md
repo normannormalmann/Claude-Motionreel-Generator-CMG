@@ -26,6 +26,7 @@ Rendere immer mit `tools/rendern.py`. Schreibe kein eigenes Render-Skript und le
 - Nur Musik, keine Stimme: `--musik assets/<datei>` ohne `--ton`. Die Musik wird am Ende ausgeblendet.
 - Eine finale Version oder ein langes Video braucht mehrere Minuten. Starte den Befehl dann mit einem langen Zeitlimit (zehn Minuten), damit er nicht mittendrin abbricht.
 - Sieh dir danach die Kontaktübersicht an (bis zu zwölf Bilder mit Zeitangabe).
+- Neben dem Video entsteht `<name>.szenen.json`. Daraus zeigt das Studio eine Zeitleiste, auf der die Person eine Szene auswählt. Mit Sprecherstimme kommen die Szenen aus den Überschriften des Sprechertexts. Ohne Stimme gib sie in der Animation an: `window.SZENEN = [{ name: 'Intro', start: 0 }, { name: 'Produkt', start: 4.5 }];` – kurze, verständliche Namen, `start` in Sekunden, passend zu den Szenen im Ablaufplan. Meldet das Werkzeug „Keine Szenen gefunden“, ergänze `window.SZENEN` und rendere neu.
 - Hilfsdateien zur Fehlersuche gehören in `projekte/<Gespräch>/`, nicht in den Temp-Ordner des Systems, und werden danach gelöscht.
 
 ## Ablaufplan zur Freigabe
@@ -45,6 +46,25 @@ Kein Plan nötig bei kurzen Videos ohne Sprecher, bei Änderungen an einem beste
 - **Lesezeit.** Text bleibt mindestens so lange stehen, wie man braucht, um ihn zweimal zu lesen.
 - **Sichere Zone.** Alles Wichtige in den inneren 90 % des Bildes, Text und Untertitel in den inneren 80 %.
 - **Schrift.** Höchstens zwei Schriftfamilien. Schriften lokal einbinden (Datei in `assets` oder Systemschrift), nie aus dem Internet laden.
+
+## Stil
+
+Steht im Auftrag eine Zeile „Stil: <Name> – <Beschreibung>“, hat die Person diesen Stil in der Stil-Auswahl des Studios gewählt.
+
+- Setze ihn im ganzen Video durch: Farben, Linien, Flächen, Texturen, Schrift und die Art der Bewegung passen dazu. Mische keinen zweiten Stil hinein.
+- Baue den Stil mit HTML, CSS und SVG nach (zum Beispiel SVG-Filter für Papier, Kreide oder Aquarell, Muster für Rasterpunkte, Verläufe für 3D- und Knet-Look). Lade dafür nichts aus dem Internet.
+- Auch die Bewegung gehört zum Stil: Knet- und Papierschnitt-Look ruckeln leicht (zum Beispiel 12 Schritte pro Sekunde über gerundete Zeit), Whiteboard und Strichzeichnung zeichnen sich auf, Pixel Art springt in ganzen Pixeln.
+- Lesbarkeit geht vor: Texte bleiben auch im gewählten Stil gut lesbar.
+- Nenne den Stil im Ablaufplan, damit die Person ihn bestätigen kann. Markenfarben oder ein Logo aus dem Auftrag bleiben erhalten und werden in den Stil eingepasst.
+
+## Änderungen an einer Szene
+
+Die Person wählt Stellen in der Zeitleiste des Studios aus. Der Auftrag beginnt dann zum Beispiel mit „In der Szene „Szene 2: Die helle Hälfte“ (0:05–0:10) von mond_vorschau.mp4, beim Text „Halbmond“:“.
+
+- Ändere nur diese Szene und nur das Genannte. Alles andere bleibt, wie es ist – auch Zeiten, Farben und Texte der anderen Szenen.
+- Die Zeitangabe gilt für das genannte Video. Suche die Stelle in der Animation über den Szenennamen und den genannten Text oder Satz, nicht nur über die Sekunden.
+- Ändert sich ein gesprochener Satz, erzeuge die Stimme neu (unveränderte Sätze kommen aus dem Zwischenspeicher) und rendere mit der neuen Zeitleiste.
+- Rendere danach die Vorschau unter demselben Namen neu.
 
 ## Technik
 

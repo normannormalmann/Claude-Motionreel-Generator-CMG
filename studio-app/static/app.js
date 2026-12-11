@@ -327,7 +327,7 @@
     const sheets = new Map(videos.map((video) => [video, Feedback.sheetFor(video, files)]));
     const attached = new Set(sheets.values());
     const images = files.filter((f) => f.type === 'image' && !attached.has(f)).slice(0, MAX_THUMBS);
-    const signature = files.map((f) => f.name + f.modified).join('|');
+    const signature = files.map((f) => f.name + f.modified + (f.scenes ? ':' + f.scenes.map((s) => s.name + s.start).join(',') : '')).join('|');
     // Auch eine leere Galerie muss einmal als "bekannt" gelten, sonst zählt das erste Video nie als neu.
     if (signature === state.videoSignature && state.knownVideos !== null) return;
     state.videoSignature = signature;
@@ -740,6 +740,7 @@
     if (result === 'missing' && currentEngine() !== 'claude') { $('model').value = DEFAULT_MODEL; checkLogin(false); }
   });
   Feedback.init({ prompt: $('prompt'), toast });
+  if (window.CMGStyles) window.CMGStyles.init({ prompt: $('prompt'), toast });
   window.CMGSettings.init({ api, postJson, toast });
   refreshFiles();
   checkUpdate(false);

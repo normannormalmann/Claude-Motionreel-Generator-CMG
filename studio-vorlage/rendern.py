@@ -171,8 +171,17 @@ def remove_stale_temp(now=None):
 # ---------------------------------------------------------------- Arbeitsschritte
 
 
+def read_scenes(page, seconds):
+    """Szenen für die Zeitleiste im Studio. Sie sind eine Zugabe: Ein Fehler hier lässt das Video unberührt."""
+    try:
+        import szenen
+        return szenen.collect_texts(page, szenen.build_scenes(page.evaluate(szenen.PAGE_SCENES), seconds), SEEK)
+    except Exception:  # noqa: BLE001 – egal, woran es scheitert: ohne Szenen gibt es nur keine Zeitleiste
+        return []
+
+
 def capture_frames(source, frame_dir, args, voice_seconds=None):
-    """Nimmt alle Einzelbilder auf. Gibt (Anzahl, Länge in Sekunden) zurück."""
+    """Nimmt alle Einzelbilder auf. Gibt (Anzahl, Länge in Sekunden, Szenen) zurück."""
     try:
         from playwright.sync_api import Error as BrowserError
         from playwright.sync_api import sync_playwright
@@ -203,7 +212,7 @@ def capture_frames(source, frame_dir, args, voice_seconds=None):
                     page.screenshot(path=str(frame_path(frame_dir, index)))
                     progress.frame(index + 1)
                 progress.write("kodieren")
-                return total, total / args.fps
+                return total, total / args.fps, read_scenes(page, total / args.fps)
             finally:
                 browser.close()
     except BrowserError as error:
@@ -293,6 +302,19 @@ def deliver(finished, output):
         return spare
 
 
+def write_scenes(output, seconds, scenes):
+    try:
+        import szenen
+        target = szenen.write(output, seconds, scenes)
+    except (ImportError, OSError):
+        return
+    if target:
+        print("Szenen für die Zeitleiste: {} ({})".format(target, len(scenes)))
+    else:
+        print("HINWEIS Keine Szenen gefunden: Das Studio zeigt für dieses Video keine Zeitleiste "
+              "(window.SZENEN in der Animation angeben).")
+
+
 # ---------------------------------------------------------------- Ablauf
 
 
@@ -314,7 +336,7 @@ def render(args):
     try:
         frames = work / "bilder"
         frames.mkdir()
-        total, seconds = capture_frames(source, frames, args, voice_seconds)
+        total, seconds, scenes = capture_frames(source, frames, args, voice_seconds)
         finished = work / "stumm.mp4"
         encode_video(ffmpeg, frames, args.fps, finished,
                      bitrate=int(args.breite * args.hoehe * args.fps * FALLBACK_BITS_PER_PIXEL))
@@ -327,6 +349,7 @@ def render(args):
         write_contact_sheet(frames, contact_frames(total), args.fps, sheet)
         print("Video gespeichert: {} ({:.1f} s, {})".format(output, seconds, "mit Ton" if has_sound else "ohne Ton"))
         print("Kontaktübersicht: {}".format(sheet))
+        write_scenes(output, seconds, scenes)
         if subtitles:
             target = output.with_suffix(".srt")
             shutil.copyfile(subtitles, target)

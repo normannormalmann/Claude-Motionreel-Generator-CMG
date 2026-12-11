@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import media_files as media  # noqa: E402
+from app_settings import AppSettings, AppSettingsError  # noqa: E402
 import platform_support as ps  # noqa: E402
 from claude_bridge import BusyError, EngineMissingError, StudioBridge  # noqa: E402
 from conversations import ConversationNotFoundError  # noqa: E402
@@ -48,7 +49,8 @@ STATIC_FILES = {
     "app.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
     "presets.js": "text/javascript; charset=utf-8", "i18n.js": "text/javascript; charset=utf-8",
     "progress.js": "text/javascript; charset=utf-8", "feedback.js": "text/javascript; charset=utf-8",
-    "settings.js": "text/javascript; charset=utf-8",
+    "settings.js": "text/javascript; charset=utf-8", "timeline.js": "text/javascript; charset=utf-8",
+    "styles.js": "text/javascript; charset=utf-8", "styles-data.js": "text/javascript; charset=utf-8", "styles.jpg": "image/jpeg",
     "favicon.png": "image/png", "apple-touch-icon.png": "image/png",
 }
 MAX_IMPORT_BYTES = 2 * 1024 * 1024
@@ -82,6 +84,8 @@ class StudioServer(ThreadingHTTPServer):
         self.voice = VoiceSettings(bridge.data_dir)
         self.voice_tools = VoiceTools(studio_dir)
         bridge.extra_environment = self.voice.environment
+        self.settings = AppSettings(bridge.data_dir)
+        bridge.internet_allowed = self.settings.internet
         self.updating = False
         # Schützt "Auftrag starten" und "Update starten" gegeneinander.
         self.job_lock = threading.Lock()
@@ -220,6 +224,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             "/api/presets/export": self._export_presets,
             "/api/update": lambda: self._send_json(self.server.updates.status(force="force" in query)),
             "/api/voice": lambda: self._send_json(self.server.voice.status()),
+            "/api/settings": lambda: self._send_json(self.server.settings.status()),
             "/api/voice/voices": lambda: self._voice_list((query.get("lang") or [""])[0]),
             "/api/conversations": lambda: self._send_json({
                 "conversations": self.server.bridge.list_conversations((query.get("q") or [""])[0][:200])}),
@@ -254,7 +259,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                                     "erneut starten.".format(error.engine.label))
         except UnknownEngineError:
             return self._send_error(HTTPStatus.BAD_REQUEST, "Unbekannter Dienst.")
-        except (PresetError, VoiceSettingsError) as error:
+        except (PresetError, VoiceSettingsError, AppSettingsError) as error:
             return self._send_error(HTTPStatus.BAD_REQUEST, str(error))
         except VoiceToolError as error:
             return self._send_error(HTTPStatus.BAD_GATEWAY, str(error))
@@ -277,6 +282,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             data = self._read_json()
             return self._send_json(self.server.voice.update(data.get("service"), data.get("google_key"),
                                                                   data.get("language"), data.get("voice")))
+        if path == "/api/settings":
+            return self._send_json(self.server.settings.update(self._read_json().get("internet")))
         if path == "/api/voice/sample":
             return self._voice_sample(self._read_json())
         if path == "/api/conversations/open":

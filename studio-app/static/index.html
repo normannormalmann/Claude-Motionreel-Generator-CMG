@@ -72,6 +72,7 @@
         <div class="templates" id="templates" aria-label="Vorlagen"></div>
         <textarea id="prompt" rows="4" placeholder="Zum Beispiel: Erstelle ein 10-Sekunden-Intro für mein Café „Bohne & Blatt“ in warmen Farben …"></textarea>
         <div class="composer-row">
+          <button class="ghost small" id="style-open" type="button" title="Zeigt Stile mit Vorschaubild zur Auswahl">Stil wählen</button>
           <span class="hint">Strg/⌘ + Enter zum Senden</span>
           <button class="primary" id="send" type="submit">Senden</button>
         </div>
@@ -152,6 +153,23 @@
     </div>
   </div>
 
+  <div class="overlay" id="style-picker" hidden>
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="style-title">
+      <h2 id="style-title">Stil wählen</h2>
+      <p class="fine">Ein Klick übernimmt den Stil in deinen Auftrag. Die Bilder zeigen die Richtung; dein Video bekommt eigene Inhalte.</p>
+      <div class="style-tools">
+        <input id="style-search" type="search" placeholder="Stil suchen …" aria-label="Stil suchen" autocomplete="off">
+        <div class="style-cats" id="style-cats" role="group" aria-label="Art des Stils"></div>
+      </div>
+      <div class="style-grid" id="style-grid"></div>
+      <p class="fine" id="style-empty" hidden>Kein Stil passt zu dieser Suche.</p>
+      <div class="dialog-actions">
+        <button class="ghost" id="style-clear" type="button">Stil aus dem Auftrag entfernen</button>
+        <button class="primary" id="style-close" type="button">Schließen</button>
+      </div>
+    </div>
+  </div>
+
   <div class="overlay" id="settings" hidden>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <h2 id="settings-title">Einstellungen</h2>
@@ -162,6 +180,14 @@
           <option value="en">English</option>
         </select>
       </label>
+      <div class="voice-settings">
+        <strong>Internet</strong>
+        <label class="check-row">
+          <input type="checkbox" id="internet-allowed">
+          <span>Die KI darf Links öffnen und im Web suchen</span>
+        </label>
+        <p class="fine">Zum Beispiel, um eine Webseite als Vorlage für Farben, Texte oder Stil anzusehen. Gilt ab dem nächsten Auftrag. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf diesem Rechner mit deinen Rechten.</p>
+      </div>
       <div class="voice-settings">
         <strong>Sprecherstimme</strong>
         <p class="fine">Für Erklärvideos mit gesprochenem Text. Der Sprechertext wird dafür an den gewählten Dienst gesendet.</p>
@@ -303,6 +329,9 @@
   <script src="/static/i18n.js"></script>
   <script src="/static/presets.js"></script>
   <script src="/static/progress.js"></script>
+  <script src="/static/styles-data.js"></script>
+  <script src="/static/styles.js"></script>
+  <script src="/static/timeline.js"></script>
   <script src="/static/feedback.js"></script>
   <script src="/static/settings.js"></script>
   <script src="/static/app.js"></script>
