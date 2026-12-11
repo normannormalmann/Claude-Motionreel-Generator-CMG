@@ -24,7 +24,7 @@ PREFERRED_PYTHONS=(python3.13 python3.12 python3.11 python3.10 python3)
 PYTHON_PACKAGES=(playwright pillow numpy)
 # Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
 VOICE_PACKAGES=(edge-tts google-genai)
-TOOL_FILES=(selbsttest.py sprecher.py pruefen.py rendern.py szenen.py STUDIO-REGELN.md)
+TOOL_FILES=(selbsttest.py sprecher.py pruefen.py rendern.py szenen.py bewegung.js STUDIO-REGELN.md)
 LOG_FILE="${CMG_LOG_FILE:-${TMPDIR:-/tmp}/cmg-install.log}"
 
 OS_NAME=""
