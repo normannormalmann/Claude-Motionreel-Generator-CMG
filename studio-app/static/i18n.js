@@ -350,6 +350,7 @@
     'Internetzugriff ausgeschaltet.': 'Internet access switched off.',
     'Unbekannte Einstellung für den Internetzugriff.': 'Unknown setting for internet access.',
     'Öffnet die Webseite: {0}': 'Opens the web page: {0}',
+    'Lässt einen Helfer einen Teil erledigen': 'Has a helper do part of the work',
     'Einstellungen': 'Settings',
     'Standardstimme': 'Default voice',
     'Probe hören': 'Play sample',

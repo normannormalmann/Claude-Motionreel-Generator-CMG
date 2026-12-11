@@ -59,6 +59,16 @@ INTERNET_OFF = (
 )
 
 
+def internet_note(internet):
+    """Stand des Internetzugriffs als Vorspann eines Auftrags.
+
+    Ein fortgesetztes Gespräch hält sich sonst an den Stand, mit dem es begonnen hat – auch wenn die
+    Person den Schalter inzwischen umgelegt hat.
+    """
+    return "Hinweis des Motion Studios zum aktuellen Stand, er ersetzt frühere Angaben: " + (
+        INTERNET_ON if internet is True else INTERNET_OFF)
+
+
 def conversation_instructions(folder):
     """Hinweis für die KI, wo die Dateien dieses Gesprächs hingehören."""
     if not folder:
@@ -152,6 +162,8 @@ def describe_tool(name, tool_input):
         return "Sucht im Projekt", str(tool_input.get("pattern", ""))
     if name == "TodoWrite":
         return "Plant die Arbeitsschritte", ""
+    if name in ("Agent", "Task"):
+        return "Lässt einen Helfer einen Teil erledigen", str(tool_input.get("description", ""))
     if name == "WebSearch":
         return "Sucht im Web: " + str(tool_input.get("query", ""))[:MAX_WEB_LABEL], ""
     if name == "WebFetch":

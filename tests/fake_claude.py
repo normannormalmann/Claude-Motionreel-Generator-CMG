@@ -38,6 +38,9 @@ def main():
         emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "dienst={} schluessel={} sprache={}".format(
             os.environ.get("CMG_TTS_DIENST"), len(os.environ.get("GEMINI_API_KEY", "")),
             os.environ.get("CMG_TTS_SPRACHE"))}]}})
+    if "vorspann" in message:
+        # Zeigt, was das Studio dem Auftrag voranstellt.
+        emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "erste Zeile: " + message.split("\n")[0][:80]}]}})
     if "internet" in message:
         # Zeigt, ob das Studio der KI die Web-Werkzeuge erlaubt.
         allowed = args[args.index("--allowedTools") + 1:] if "--allowedTools" in args else []
