@@ -168,7 +168,7 @@ Unter dem Eingabefeld öffnet **„Stil wählen“** eine Übersicht mit 38 Stil
 
 ### Internetzugriff
 
-Standardmäßig arbeitet die KI ohne Internet. Unter **„Einstellungen“** kannst du erlauben, dass sie Links öffnet und im Web sucht, zum Beispiel um sich eine Webseite als Vorlage anzusehen. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf deinem Rechner mit deinen Rechten.
+Standardmäßig bekommt die KI keine Werkzeuge für das Internet und ist angewiesen, nichts abzurufen. Unter **„Einstellungen“** kannst du erlauben, dass sie Links öffnet und im Web sucht, zum Beispiel um sich eine Webseite als Vorlage anzusehen. Der Schalter ist keine technische Sperre: Die KI arbeitet mit einer Konsole auf deinem Rechner. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf deinem Rechner mit deinen Rechten.
 
 ### Fortschritt und Rückmeldung
 

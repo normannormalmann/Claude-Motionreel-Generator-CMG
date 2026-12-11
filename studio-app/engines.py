@@ -125,6 +125,14 @@ def tool_phase(name, tool_input):
     return None
 
 
+def host_of(url):
+    """Der Rechnername einer Adresse – oder leer, wenn sie sich nicht lesen lässt."""
+    try:
+        return urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
+
+
 def describe_tool(name, tool_input):
     """Übersetzt einen Claude-Werkzeugaufruf in eine verständliche Zeile."""
     tool_input = tool_input if isinstance(tool_input, dict) else {}
@@ -148,7 +156,7 @@ def describe_tool(name, tool_input):
         return "Sucht im Web: " + str(tool_input.get("query", ""))[:MAX_WEB_LABEL], ""
     if name == "WebFetch":
         url = str(tool_input.get("url", ""))
-        return "Öffnet die Webseite: " + (urlsplit(url).hostname or url)[:MAX_WEB_LABEL], url
+        return "Öffnet die Webseite: " + (host_of(url) or url)[:MAX_WEB_LABEL], url
     return "Arbeitsschritt: " + name, ""
 
 

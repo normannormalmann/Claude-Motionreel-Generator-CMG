@@ -159,9 +159,13 @@
   // ------------------------------------------------------------ Internet
 
   async function loadInternet() {
+    const box = $('internet-allowed');
+    // Bis der gespeicherte Stand da ist, lässt sich nichts umschalten – sonst überschreibt die Antwort die Wahl.
+    box.disabled = true;
     try {
-      $('internet-allowed').checked = (await tools.api('/api/settings')).internet === true;
+      box.checked = (await tools.api('/api/settings')).internet === true;
     } catch (error) { /* Ohne Antwort bleibt der Schalter aus – das ist auch der Standard. */ }
+    box.disabled = false;
   }
 
   async function saveInternet() {

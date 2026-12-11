@@ -1,6 +1,7 @@
 """Verbindung zu den KI-Motoren (Claude Code, Codex): Aufträge ausführen, Fortschritt sammeln, Anmeldung."""
 
 import json
+import logging
 import os
 import re
 import signal
@@ -36,6 +37,9 @@ def conversation_folder_name(message, existing_dirs, now=None):
     while any((Path(folder) / name).exists() for folder in existing_dirs):
         name, number = "{}-{}".format(base, number), number + 1
     return name
+
+
+LOGGER = logging.getLogger("motion-studio")
 
 
 class BusyError(Exception):
@@ -227,7 +231,11 @@ class StudioBridge:
             event = self._parse(raw_line)
             if event is None:
                 continue
-            engine.consume(event, run)
+            try:
+                engine.consume(event, run)
+            except Exception:  # noqa: BLE001 – eine unlesbare Meldung darf den Auftrag nie hängen lassen
+                LOGGER.exception("Meldung von %s ließ sich nicht verarbeiten", engine.label)
+                continue
             if run.session_id:
                 self.sessions[engine.key] = run.session_id
         process.stdout.close()

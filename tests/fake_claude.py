@@ -45,6 +45,7 @@ def main():
         emit({"type": "assistant", "message": {"content": [
             {"type": "text", "text": "web={}".format("an" if "WebFetch" in allowed else "aus")},
             {"type": "tool_use", "name": "WebFetch", "input": {"url": "https://www.example.com/seite?x=1"}},
+            {"type": "tool_use", "name": "WebFetch", "input": {"url": "http://[::1"}},
             {"type": "tool_use", "name": "WebSearch", "input": {"query": "Animationsstile"}}]}})
     if "werkzeuge" in message:
         # Typische Schritte eines echten Laufs: bauen, prüfen, rendern.

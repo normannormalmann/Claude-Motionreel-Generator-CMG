@@ -1231,6 +1231,9 @@ class BrowserTests(ServerTestCase):
         texts = [item.get("text") for item in self.server.bridge.items]
         self.assertIn("web=aus", texts)
         self.assertIn("Öffnet die Webseite: www.example.com", texts)
+        # Eine unlesbare Adresse darf den Auftrag nicht hängen lassen.
+        self.assertIn("Öffnet die Webseite: http://[::1", texts)
+        self.assertFalse(self.server.bridge.busy)
         self.assertIn("Sucht im Web: Animationsstile", texts)
         for wrong in ("ja", 1, None):
             self.assertEqual(self.request("POST", "/api/settings", body={"internet": wrong})[0], 400)
@@ -1300,8 +1303,10 @@ class BrowserTests(ServerTestCase):
             try:
                 page = browser.new_page(locale="de-DE", viewport={"width": 1400, "height": 900})
                 page.goto(self.server.launch_url)
-                page.locator("#prompt").fill("Ein Intro für mein Café.")
+                # Eine eigene Zeile „Stil: …“ (wie in der Showreel-Vorlage) gehört der Person und bleibt stehen.
+                page.locator("#prompt").fill("Stil: redaktionell, präzise\nEin Intro für mein Café.")
                 page.get_by_role("button", name="Stil wählen").click()
+                self.assertTrue(page.locator("#style-clear").is_hidden())
                 cards = page.locator(".style-card")
                 self.assertEqual(cards.count(), 38)
                 # Jede Karte zeigt ihren eigenen Ausschnitt des Vorschaubilds.
@@ -1315,7 +1320,7 @@ class BrowserTests(ServerTestCase):
                 cards.first.click()
                 self.assertTrue(page.locator("#style-picker").is_hidden())
                 value = page.locator("#prompt").input_value()
-                self.assertTrue(value.startswith("Ein Intro für mein Café.\nStil: Aquarell – weich verlaufende"), value)
+                self.assertTrue(value.startswith("Stil: redaktionell, präzise\nEin Intro für mein Café.\nStil: Aquarell – weich verlaufende"), value)
                 # Ein zweiter Stil ersetzt den ersten; der gewählte ist in der Übersicht markiert.
                 page.get_by_role("button", name="Stil wählen").click()
                 self.assertEqual(page.locator(".style-card.is-chosen strong").inner_text(), "Aquarell")
@@ -1323,13 +1328,13 @@ class BrowserTests(ServerTestCase):
                 self.assertEqual(cards.count(), 7)
                 page.locator(".style-card", has_text="Whiteboard").click()
                 value = page.locator("#prompt").input_value()
-                self.assertEqual(value.count("Stil: "), 1)
+                self.assertEqual(value.count("Stil: "), 2)
                 self.assertIn("\nStil: Whiteboard – ", value)
                 page.get_by_role("button", name="Stil wählen").click()
                 page.locator("#style-search").fill("gibtesnicht")
                 self.assertTrue(page.locator("#style-empty").is_visible())
                 page.get_by_role("button", name="Stil aus dem Auftrag entfernen").click()
-                self.assertEqual(page.locator("#prompt").input_value(), "Ein Intro für mein Café.")
+                self.assertEqual(page.locator("#prompt").input_value(), "Stil: redaktionell, präzise\nEin Intro für mein Café.")
                 page.keyboard.press("Escape")
                 self.assertTrue(page.locator("#style-picker").is_hidden())
                 english = browser.new_page(locale="en-US")

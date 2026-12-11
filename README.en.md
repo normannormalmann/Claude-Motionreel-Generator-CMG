@@ -182,7 +182,7 @@ Below the input field, **"Choose a style"** opens an overview of 38 styles, each
 
 ### Internet access
 
-By default the AI works without the internet. Under **"Settings"** you can allow it to open links and search the web, for example to look at a website as a reference. Only open pages you trust: the AI reads foreign content there and works on your computer with your rights.
+By default the AI gets no tools for the internet and is instructed not to fetch anything. Under **"Settings"** you can allow it to open links and search the web, for example to look at a website as a reference. The switch is not a technical barrier: the AI works with a console on your computer. Only open pages you trust: the AI reads foreign content there and works on your computer with your rights.
 
 ### Progress and feedback
 

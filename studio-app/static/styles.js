@@ -4,10 +4,12 @@
   'use strict';
 
   const { t, lang } = window.CMGI18n;
-  const list = window.CMGStyleList;
+  // Fehlt die Liste (unvollständige Installation), bleibt die Auswahl leer – der Rest des Studios läuft weiter.
+  const list = window.CMGStyleList || { columns: 1, cell: [16, 9], categories: [], styles: [] };
   const $ = (id) => document.getElementById(id);
-  // Die Zeile im Auftrag beginnt so – in beiden Sprachen erkennbar, damit ein neuer Stil den alten ersetzt.
+  // So beginnt die Zeile, die die Auswahl in den Auftrag schreibt – in beiden Sprachen erkennbar.
   const LINE_START = /^\s*(Stil|Style):\s/;
+  const SEPARATOR = ' – ';
   let tools = { prompt: null, toast: () => {} };
   let category = '';
 
@@ -20,13 +22,20 @@
     return t('Stil: {0} – {1}', texts.name, texts.look);
   }
 
+  /** Der Name eines Stils aus der Liste, wenn die Zeile von der Auswahl stammt – sonst leer. */
+  function pickedName(line) {
+    if (!LINE_START.test(line)) return '';
+    const name = line.replace(LINE_START, '').split(SEPARATOR)[0].trim();
+    return list.styles.some((style) => style.de.name === name || style.en.name === name) ? name : '';
+  }
+
+  // Nur Zeilen der Auswahl verschwinden: Eine eigene Zeile „Stil: …“ der Person oder einer Vorlage bleibt stehen.
   function withoutStyle(text) {
-    return text.split('\n').filter((line) => !LINE_START.test(line)).join('\n').trimEnd();
+    return text.split('\n').filter((line) => !pickedName(line)).join('\n').trimEnd();
   }
 
   function chosenName() {
-    const line = tools.prompt.value.split('\n').find((entry) => LINE_START.test(entry)) || '';
-    return line.replace(LINE_START, '').split(' – ')[0].trim();
+    return tools.prompt.value.split('\n').map(pickedName).find(Boolean) || '';
   }
 
   function apply(style) {
@@ -57,7 +66,7 @@
     const texts = localized(style);
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'style-card' + (texts.name === chosen ? ' is-chosen' : '');
+    button.className = 'style-card' + (chosen && [style.de.name, style.en.name].includes(chosen) ? ' is-chosen' : '');
     button.title = texts.look;
     const name = document.createElement('strong');
     name.textContent = texts.name;
