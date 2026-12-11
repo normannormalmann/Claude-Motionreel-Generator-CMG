@@ -1169,6 +1169,61 @@ class BrowserTests(ServerTestCase):
             finally:
                 browser.close()
 
+    def test_scene_on_the_timeline_and_a_text_in_it_go_into_the_request(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        import subprocess
+        self.request("POST", "/api/chat", body={"message": "Intro"})
+        self.wait_until_idle()
+        folder = self.studio / "exports" / self.server.bridge.folder
+        video = folder / "mond_vorschau.webm"
+        made = shutil.which("ffmpeg") and subprocess.run(
+            [shutil.which("ffmpeg"), "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+             "testsrc=size=160x90:rate=5:duration=12", "-c:v", "libvpx", str(video)], capture_output=True).returncode == 0
+        if not made:
+            self.skipTest("ffmpeg mit WebM-Encoder nicht verfügbar")
+        (folder / "mond_vorschau.szenen.json").write_text(json.dumps({"dauer": 12.0, "szenen": [
+            {"name": "Szene 1: Frage", "start": 0.0, "ende": 5.0, "sprechertext": ["Warum hat der Mond Phasen?"], "texte": []},
+            {"name": "Szene 2: <b>Hälfte</b>", "start": 5.0, "ende": 12.0,
+             "sprechertext": ["Die Sonne beleuchtet eine Hälfte.", "Wir sehen einen Teil."], "texte": ["Halbmond", "Erde"]},
+        ]}), encoding="utf-8")
+        current = "document.querySelector('.media-card video[src*=mond_vorschau]').currentTime"
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE", viewport={"width": 1400, "height": 1000})
+                page.goto(self.server.launch_url)
+                card = page.locator(".media-card", has_text="mond_vorschau.webm")
+                scenes = card.locator(".timeline-scene")
+                scenes.first.wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(scenes.all_inner_texts(), ["1 · Frage", "2 · <b>Hälfte</b>"])
+                page.wait_for_function(current.replace("currentTime", "duration") + " > 11", timeout=WAIT_SECONDS * 1000)
+                # Die Breite der Szenen entspricht ihrer Länge: fünf zu sieben Sekunden.
+                widths = [scenes.nth(index).bounding_box()["width"] for index in range(2)]
+                self.assertAlmostEqual(widths[0] / widths[1], 5 / 7, delta=0.08)
+                page.locator("#prompt").fill("Bitte ändern.")
+                scenes.nth(1).click()
+                self.assertAlmostEqual(page.evaluate(current), 5.5, delta=0.3)
+                self.assertEqual(scenes.nth(1).get_attribute("aria-pressed"), "true")
+                self.assertEqual(card.locator(".timeline-spoken .timeline-choice").count(), 2)
+                card.get_by_role("button", name="Diese Szene ändern").click()
+                label = "„Szene 2: <b>Hälfte</b>“ (0:05–0:12) von mond_vorschau.webm"
+                self.assertEqual(page.locator("#prompt").input_value(), "Bitte ändern.\nIn der Szene " + label + ": ")
+                card.get_by_role("button", name="Halbmond").click()
+                self.assertTrue(page.locator("#prompt").input_value().endswith(
+                    "\nIn der Szene " + label + ", beim Text „Halbmond“: "))
+                card.get_by_role("button", name="Wir sehen einen Teil.").click()
+                self.assertTrue(page.locator("#prompt").input_value().endswith(", beim Satz „Wir sehen einen Teil.“: "))
+                self.assertTrue(page.evaluate("document.activeElement === document.getElementById('prompt')"))
+                # Die erste Szene hat keine Texte im Bild: Diese Gruppe erscheint dann nicht.
+                scenes.nth(0).click()
+                self.assertEqual(card.locator(".timeline-texts").count(), 0)
+                self.assertEqual(card.locator(".timeline-head strong").inner_text(), "Szene 1: Frage")
+            finally:
+                browser.close()
+
     def test_every_builtin_template_has_an_english_version(self):
         import presets
         translations = (ROOT / "studio-app" / "static" / "i18n.js").read_text(encoding="utf-8")

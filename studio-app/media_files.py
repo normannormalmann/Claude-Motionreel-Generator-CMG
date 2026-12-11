@@ -1,5 +1,6 @@
 """Dateien im Studio-Ordner: Auflisten, sichere Namen, Uploads, Byte-Bereiche."""
 
+import json
 import os
 import re
 from pathlib import Path
@@ -22,10 +23,59 @@ MAX_OPEN_RANGE_BYTES = 2 * 1024 * 1024
 UNSAFE_CHARACTERS = re.compile(r"[^\w.\- ]")
 WINDOWS_DEVICE_NAMES = {"CON", "PRN", "AUX", "NUL"} | {"{}{}".format(p, n) for p in ("COM", "LPT") for n in range(1, 10)}
 RANGE_PATTERN = re.compile(r"bytes=(\d*)-(\d*)$")
+# Szenen eines Videos für die Zeitleiste: tools/rendern.py legt sie als <name>.szenen.json neben das Video.
+SCENES_SUFFIX = ".szenen.json"
+MAX_SCENES_BYTES = 200 * 1024
+MAX_SCENES = 60
+MAX_SCENE_NAME = 80
+MAX_SCENE_SPOKEN = 400
+MAX_SCENE_TEXTS = 12
+MAX_SCENE_TEXT = 80
+MAX_VIDEO_SECONDS = 3600
 
 
 class UploadError(Exception):
     """Upload konnte nicht vollständig gespeichert werden."""
+
+
+def _number(value):
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _strings(values, limit, count):
+    values = values if isinstance(values, list) else []
+    return [value[:limit] for value in values if isinstance(value, str) and value][:count]
+
+
+def read_scenes(video_path):
+    """Szenen eines Videos: (Länge, [{name, start, end, spoken, texts}]) – oder None ohne brauchbare Szenendatei.
+
+    Die Datei schreibt die KI über tools/rendern.py; ihr Inhalt wird deshalb wie fremde Eingabe geprüft und gekürzt.
+    """
+    path = video_path.with_name(video_path.stem + SCENES_SUFFIX)
+    try:
+        if path.stat().st_size > MAX_SCENES_BYTES:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    data = data if isinstance(data, dict) else {}
+    duration = _number(data.get("dauer"))
+    if duration is None or not 0 < duration <= MAX_VIDEO_SECONDS or not isinstance(data.get("szenen"), list):
+        return None
+    scenes = []
+    for entry in data["szenen"][:MAX_SCENES]:
+        entry = entry if isinstance(entry, dict) else {}
+        start, end = _number(entry.get("start")), _number(entry.get("ende"))
+        if not isinstance(entry.get("name"), str) or start is None or end is None:
+            continue
+        start, end = max(0.0, start), min(end, duration)
+        if end <= start or (scenes and start < scenes[-1]["end"]):
+            continue
+        scenes.append({"name": entry["name"][:MAX_SCENE_NAME], "start": start, "end": end,
+                       "spoken": _strings(entry.get("sprechertext"), MAX_SCENE_SPOKEN, MAX_SCENES),
+                       "texts": _strings(entry.get("texte"), MAX_SCENE_TEXT, MAX_SCENE_TEXTS)})
+    return (duration, scenes) if scenes else None
 
 
 def list_media(studio_dir, root, subdir=None, top_level_only=False):
@@ -44,13 +94,17 @@ def list_media(studio_dir, root, subdir=None, top_level_only=False):
     for path in files[:MAX_MEDIA_FILES]:
         relative = path.relative_to(base).as_posix()
         stat = path.stat()
-        result.append({
+        entry = {
             "name": relative,
             "url": "/media/{}/{}".format(url_prefix, quote(relative)),
             "type": MEDIA_TYPES[path.suffix.lower()].split("/")[0],
             "size": stat.st_size,
             "modified": stat.st_mtime,
-        })
+        }
+        scenes = read_scenes(path) if entry["type"] == "video" else None
+        if scenes:
+            entry["duration"], entry["scenes"] = scenes
+        result.append(entry)
     return result
 
 

@@ -168,6 +168,8 @@ Während die KI arbeitet, zeigt eine Leiste über dem Eingabefeld, wo sie gerade
 
 Soll sich an einer bestimmten Stelle etwas ändern, halte das Video dort an und klicke auf **„Hier ändern“**. Das Studio schreibt die Stelle in den Auftrag (z. B. „Bei 0:12 in intro_vorschau.mp4:“), und du ergänzt nur noch, was anders werden soll. Genauso geht es mit einem Klick auf ein Bild der Kontaktübersicht unter dem Video.
 
+Noch genauer geht es mit der **Zeitleiste** unter dem Video: Sie zeigt die Szenen des Videos. Ein Klick auf eine Szene springt dorthin und zeigt, was darin gesprochen wird und welche Texte im Bild stehen. Mit **„Diese Szene ändern“** oder einem Klick auf einen Satz oder Text steht genau diese Stelle im Auftrag (z. B. „In der Szene „Szene 2: Die helle Hälfte“ (0:05–0:10) …, beim Text „Halbmond“:“).
+
 ---
 
 ## Sprache

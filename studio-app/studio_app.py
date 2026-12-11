@@ -48,7 +48,7 @@ STATIC_FILES = {
     "app.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
     "presets.js": "text/javascript; charset=utf-8", "i18n.js": "text/javascript; charset=utf-8",
     "progress.js": "text/javascript; charset=utf-8", "feedback.js": "text/javascript; charset=utf-8",
-    "settings.js": "text/javascript; charset=utf-8",
+    "settings.js": "text/javascript; charset=utf-8", "timeline.js": "text/javascript; charset=utf-8",
     "favicon.png": "image/png", "apple-touch-icon.png": "image/png",
 }
 MAX_IMPORT_BYTES = 2 * 1024 * 1024

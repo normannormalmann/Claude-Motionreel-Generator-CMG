@@ -8,6 +8,7 @@
   const SHEET_COLUMNS = 4;
   const SHEET_FRAMES = 12;
   const { t } = window.CMGI18n;
+  const Timeline = window.CMGTimeline;
   let options = { prompt: null, toast: () => {} };
 
   const stem = (name) => name.replace(/\.[a-z0-9]+$/i, '');
@@ -18,13 +19,17 @@
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
   }
 
-  /** Hängt eine Zeile mit der Stelle an den Auftrag an und setzt die Schreibmarke dahinter. */
-  function mention(file, seconds) {
+  /** Hängt eine Zeile an den Auftrag an und setzt die Schreibmarke dahinter. */
+  function insert(line) {
     const prompt = options.prompt;
     const before = prompt.value.trimEnd();
-    prompt.value = (before ? before + '\n' : '') + t('Bei {0} in {1}: ', timeLabel(seconds), file.name);
+    prompt.value = (before ? before + '\n' : '') + line;
     prompt.focus();
     prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  }
+
+  function mention(file, seconds) {
+    insert(t('Bei {0} in {1}: ', timeLabel(seconds), file.name));
   }
 
   /** Die Kontaktübersicht, die zu einem Video gehört (oder undefined). */
@@ -64,7 +69,7 @@
     return figure;
   }
 
-  /** Ergänzt eine Videokarte um „Hier ändern“ und – falls vorhanden – die anklickbare Kontaktübersicht. */
+  /** Ergänzt eine Videokarte um „Hier ändern“ und – falls vorhanden – Szenen-Zeitleiste und Kontaktübersicht. */
   function decorate(card, actions, file, sheet, url) {
     const video = card.querySelector('video');
     const button = document.createElement('button');
@@ -74,6 +79,7 @@
     button.title = t('Übernimmt die aktuelle Stelle des Videos in den Auftrag');
     button.addEventListener('click', () => { video.pause(); mention(file, video.currentTime); });
     actions.append(button);
+    if (file.scenes && file.scenes.length) card.append(Timeline.element(file, video, { insert, timeLabel }));
     if (sheet) card.append(sheetElement(sheet, file, video, url));
   }
 

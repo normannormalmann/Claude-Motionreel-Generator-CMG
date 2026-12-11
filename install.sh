@@ -24,7 +24,7 @@ PREFERRED_PYTHONS=(python3.13 python3.12 python3.11 python3.10 python3)
 PYTHON_PACKAGES=(playwright pillow numpy)
 # Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
 VOICE_PACKAGES=(edge-tts google-genai)
-TOOL_FILES=(selbsttest.py sprecher.py pruefen.py rendern.py STUDIO-REGELN.md)
+TOOL_FILES=(selbsttest.py sprecher.py pruefen.py rendern.py szenen.py STUDIO-REGELN.md)
 LOG_FILE="${CMG_LOG_FILE:-${TMPDIR:-/tmp}/cmg-install.log}"
 
 OS_NAME=""
@@ -41,7 +41,7 @@ CODEX_VERSION=""
 PINNED_PACKAGES=()
 PINNED_VOICE_PACKAGES=()
 VERSIONS_FILE=""
-APP_FILES=(studio_app.py claude_bridge.py engines.py conversations.py stop_studio.py updates.py update_runner.py voice_settings.py voice_tools.py progress.py platform_support.py media_files.py presets.py make_icon.py static/index.html static/app.css static/app.js static/i18n.js static/presets.js static/progress.js static/feedback.js static/settings.js static/favicon.png static/apple-touch-icon.png)
+APP_FILES=(studio_app.py claude_bridge.py engines.py conversations.py stop_studio.py updates.py update_runner.py voice_settings.py voice_tools.py progress.py platform_support.py media_files.py presets.py make_icon.py static/index.html static/app.css static/app.js static/i18n.js static/presets.js static/progress.js static/timeline.js static/feedback.js static/settings.js static/favicon.png static/apple-touch-icon.png)
 
 SCRIPT_DIR=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then

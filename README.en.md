@@ -182,6 +182,8 @@ While the AI works, a bar above the input field shows where it is: **Plan → Vo
 
 If something should change at a certain moment, pause the video there and click **"Change here"**. The studio writes the moment into your request (e.g. "At 0:12 in intro_vorschau.mp4:"), and you only add what should be different. A click on a frame of the contact sheet below the video does the same.
 
+The **timeline** below the video is even more precise: it shows the scenes of the video. A click on a scene jumps there and shows what is spoken in it and which texts are on screen. **"Change this scene"** or a click on a sentence or text puts exactly that spot into your request.
+
 ---
 
 ## Language

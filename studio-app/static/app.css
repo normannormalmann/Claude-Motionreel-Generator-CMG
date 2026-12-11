@@ -339,6 +339,24 @@ button.small { padding: 4px 12px; font-size: 13px; }
 #info .dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
 .plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .plan-actions span { font-size: 13px; color: var(--muted); }
+.timeline { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.timeline-title, .timeline-group-title { font-size: 12px; color: var(--muted); }
+.timeline-bar { position: relative; display: flex; gap: 2px; }
+.timeline-scene { flex: 1 1 0; min-width: 14px; height: 30px; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
+.timeline-scene:hover, .timeline-scene.is-playing { border-color: var(--accent); }
+.timeline-scene.is-selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+.timeline-playhead { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; }
+.timeline-detail { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.timeline-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.timeline-range { font-size: 12px; color: var(--muted); }
+.timeline-change { margin-left: auto; }
+.timeline-group { display: flex; flex-direction: column; gap: 4px; }
+.timeline-group:empty { display: none; }
+.timeline-spoken { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.timeline-texts { display: flex; flex-wrap: wrap; gap: 4px; }
+.timeline-choice { max-width: 100%; padding: 3px 8px; font-size: 13px; text-align: left; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; }
+.timeline-choice:hover { border-color: var(--accent); }
+.timeline-hint { margin: 0; font-size: 12px; color: var(--muted); }
 .contact-sheet { margin: 8px 0 0; }
 .contact-sheet img { cursor: crosshair; border-radius: 6px; }
 .contact-sheet figcaption { margin-top: 4px; font-size: 12px; color: var(--muted); }
