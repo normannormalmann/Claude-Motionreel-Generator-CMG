@@ -1228,7 +1228,7 @@ class BrowserTests(ServerTestCase):
         self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False})
         self.request("POST", "/api/chat", body={"message": "internet"})
         self.wait_until_idle()
-        texts = [item["text"] for item in self.server.bridge.items]
+        texts = [item.get("text") for item in self.server.bridge.items]
         self.assertIn("web=aus", texts)
         self.assertIn("Öffnet die Webseite: www.example.com", texts)
         self.assertIn("Sucht im Web: Animationsstile", texts)
@@ -1239,7 +1239,7 @@ class BrowserTests(ServerTestCase):
         self.assertEqual((status, json.loads(body)), (200, {"internet": True}))
         self.request("POST", "/api/chat", body={"message": "internet"})
         self.wait_until_idle()
-        self.assertIn("web=an", [item["text"] for item in self.server.bridge.items])
+        self.assertIn("web=an", [item.get("text") for item in self.server.bridge.items])
         # Die Einstellung übersteht einen Neustart; eine kaputte Datei schaltet den Zugriff nie ein.
         import app_settings
         self.assertTrue(app_settings.AppSettings(self.data).internet())
