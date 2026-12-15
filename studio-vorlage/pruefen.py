@@ -327,7 +327,7 @@ def check_brand(shots, report, studio=None):
                 off.append(moment)
     if off:
         report.add(NOTE, "Bei {} s haben größere Flächen Farbtöne außerhalb des Markenprofils „{}“. Fix: die Farben "
-                         "aus assets/marke.json verwenden; bei Fotos und gewollten Bildern übergehen.".format(
+                         "aus assets/marke.json verwenden; bei Fotos, gewollten Bildern und Überblendungen zwischen zwei Markenfarben übergehen.".format(
                              ", ".join("{:.1f}".format(moment) for moment in off), profile["name"]))
 
 

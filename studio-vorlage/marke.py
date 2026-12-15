@@ -36,22 +36,28 @@ ROLES = {
 }
 REQUIRED = ("hintergrund", "text", "akzent")
 FONT_ROLES = ("ueberschrift", "text")
-HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
+FONT = re.compile(r"[\w \-]+")
+FORBIDDEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029<>{};\"\\]")
 NAME_LIMIT = 80
 MAX_PROFILE_BYTES = 20_000
 MIN_TEXT_CONTRAST = 4.5  # WCAG AA für Fließtext
 MIN_ACCENT_CONTRAST = 3.0  # WCAG für große Schrift und Grafik
 
-MEASURE_SIZE = 160  # Bilder werden zum Messen auf diese Kantenlänge verkleinert
+MEASURE_SIZE = 1024  # größere Bilder werden zum Messen auf diese Kantenlänge verkleinert
+UNMEASURABLE_MODES = ("I", "F")  # 16-Bit-Graustufen und Fließkomma rechnet Pillow nicht verlässlich um
 MEASURED_COLOURS = 6
 MIN_SHARE = 0.01
-MERGE_DISTANCE = 40  # so nah beieinander (von 441) gelten zwei Farben als eine
+MERGE_DISTANCE = 18  # so nah beieinander (von 441) gelten zwei Farben als eine
 BUCKET_BITS = 4
 
 MIN_SATURATION = 90  # von 255: Ab hier hat ein Bildpunkt einen Farbton
 MIN_VALUE = 50
 HUE_TOLERANCE = 22  # von 255, etwa 31 Grad
 BRAND_SATURATION = 0.25
+BRAND_VALUE = 0.3  # dunklere Farben (fast Schwarz) geben keinen Farbton vor
+FONT_WORDS, FONT_LIMIT = 4, 40
+NET_ERROR = re.compile(r"net::ERR_[A-Z_]+|Timeout")
 
 INTERNET_VARIABLE = "CMG_INTERNET"  # setzt das Motion Studio aus dem Schalter in den Einstellungen
 PAGE_SIZE = {"width": 1280, "height": 800}
@@ -107,8 +113,15 @@ def distance(first, second):
 # ---------------------------------------------------------------- Profil
 
 def clean_name(value, label):
-    if not isinstance(value, str) or not value.strip() or len(value) > NAME_LIMIT or re.search(r"[\x00-\x1f<>{};]", value):
+    if not isinstance(value, str) or not value.strip() or len(value) > NAME_LIMIT or FORBIDDEN.search(value):
         raise BrandError("{} fehlt oder enthält unzulässige Zeichen.".format(label))
+    return value.strip()
+
+
+def clean_font(value):
+    """Schriftnamen landen in CSS: nur Buchstaben, Ziffern, Leerzeichen und Bindestriche."""
+    if not isinstance(value, str) or not FONT.fullmatch(value.strip()) or len(value) > NAME_LIMIT:
+        raise BrandError("Der Name der Schrift darf nur Buchstaben, Ziffern, Leerzeichen und Bindestriche enthalten.")
     return value.strip()
 
 
@@ -121,11 +134,11 @@ def validate(data):
         value = data["farben"].get(role)
         if value is None and role not in REQUIRED:
             continue
-        if not isinstance(value, str) or not HEX.match(value):
+        if not isinstance(value, str) or not HEX.fullmatch(value):
             raise BrandError("Die Farbe für „{}“ muss ein Hex-Wert wie #1A2B3C sein.".format(role))
         colours[role] = value.upper()
     fonts = data.get("schrift") if isinstance(data.get("schrift"), dict) else {}
-    cleaned = {role: clean_name(fonts[role], "Die Schrift") for role in FONT_ROLES if fonts.get(role)}
+    cleaned = {role: clean_font(fonts[role]) for role in FONT_ROLES if fonts.get(role)}
     profile = {"name": clean_name(data.get("name"), "Der Name der Marke"), "farben": colours}
     return dict(profile, schrift=cleaned) if cleaned else profile
 
@@ -183,13 +196,20 @@ def css_variables(profile):
 def measure(image, count=MEASURED_COLOURS):
     """Die häufigsten Farben eines Bildes als Liste (Hex-Wert, Anteil); durchsichtige Stellen zählen nicht."""
     from PIL import Image
+    if image.mode.startswith(UNMEASURABLE_MODES):
+        raise BrandError("Dieses Bildformat (16-Bit-Graustufen) lässt sich nicht messen. Speichere es als gewöhnliches PNG.")
     small = image.convert("RGBA")
-    small.thumbnail((MEASURE_SIZE, MEASURE_SIZE), Image.Resampling.NEAREST)  # ohne Mischfarben an den Kanten
-    pixels = [pixel[:3] for pixel in small.getdata() if pixel[3] >= 128]
-    if not pixels:
+    # Flächen behalten beim Verkleinern ihre genaue Farbe; nur an Kanten entstehen Mischfarben, und die sind selten.
+    small.thumbnail((MEASURE_SIZE, MEASURE_SIZE), Image.Resampling.BOX)
+    counted = Counter()
+    for number, pixel in small.getcolors(maxcolors=small.width * small.height):
+        if pixel[3] >= 128:
+            counted[pixel[:3]] += number
+    total = sum(counted.values())
+    if not total:
         return []
     buckets = {}
-    for colour, number in Counter(pixels).items():
+    for colour, number in counted.items():
         key = tuple(channel >> BUCKET_BITS for channel in colour)
         buckets.setdefault(key, Counter())[colour] = number
     # Für jede Gruppe ähnlicher Farben steht ihr häufigster genauer Wert.
@@ -201,7 +221,7 @@ def measure(image, count=MEASURED_COLOURS):
             near[0] += number
         else:
             merged.append([number, colour])
-    shares = [(to_hex(colour), number / len(pixels)) for number, colour in sorted(merged, reverse=True)]
+    shares = [(to_hex(colour), number / total) for number, colour in sorted(merged, reverse=True)]
     return [entry for entry in shares if entry[1] >= MIN_SHARE][:count]
 
 
@@ -209,8 +229,8 @@ def brand_hues(profile):
     import colorsys
     hues = []
     for colour in profile["farben"].values():
-        hue, saturation, _value = colorsys.rgb_to_hsv(*(channel / 255 for channel in to_rgb(colour)))
-        if saturation >= BRAND_SATURATION:
+        hue, saturation, value = colorsys.rgb_to_hsv(*(channel / 255 for channel in to_rgb(colour)))
+        if saturation >= BRAND_SATURATION and value >= BRAND_VALUE:
             hues.append(hue * 255)
     return hues
 
@@ -237,17 +257,23 @@ def off_brand_share(image, profile):
 # ---------------------------------------------------------------- Webseite
 
 def css_colour(text):
-    """Aus „rgb(…)“ oder „rgba(…)“ des Browsers wird ein Hex-Wert; durchsichtig ergibt None."""
-    numbers = re.findall(r"[\d.]+", text or "")
-    if len(numbers) < 3 or (len(numbers) > 3 and float(numbers[3]) == 0):
+    """Aus „rgb(…)“ oder „rgba(…)“ des Browsers wird ein Hex-Wert; durchsichtig oder eine andere Schreibweise ergibt None."""
+    found = re.fullmatch(r"rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)", text) if isinstance(text, str) else None
+    try:
+        numbers = [float(number) for number in found.groups() if number is not None]
+    except (AttributeError, ValueError):
         return None
-    return to_hex(tuple(max(0, min(255, round(float(number)))) for number in numbers[:3]))
+    if len(numbers) > 3 and numbers[3] == 0:
+        return None
+    return to_hex(tuple(max(0, min(255, round(number))) for number in numbers[:3]))
 
 
 def font_name(text):
-    """Nur der erste Schriftname, ohne Sonderzeichen – Text einer fremden Seite wird nie wörtlich ausgegeben."""
-    first = re.sub(r"[^\w \-]", "", (text or "").split(",")[0]).strip()
-    return first[:NAME_LIMIT]
+    """Nur der erste Schriftname: ohne Sonderzeichen, höchstens vier Wörter – für Sätze einer fremden Seite ist kein Platz."""
+    if not isinstance(text, str):
+        return ""
+    words = re.sub(r"[^\w \-]", "", text.split(",")[0]).split()
+    return " ".join(words[:FONT_WORDS])[:FONT_LIMIT].strip()
 
 
 def read_page(url):
@@ -269,7 +295,9 @@ def read_page(url):
             finally:
                 browser.close()
     except Error as error:
-        raise BrandError("Die Seite ließ sich nicht öffnen ({}).".format(str(error).splitlines()[0][:120]))
+        # Nie den Wortlaut des Fehlers ausgeben: Er kann Text enthalten, den die fremde Seite vorgibt.
+        reason = NET_ERROR.search(str(error))
+        raise BrandError("Die Seite ließ sich nicht öffnen oder auslesen{}.".format(" ({})".format(reason.group(0)) if reason else ""))
     with Image.open(io.BytesIO(shot)) as image:
         colours = measure(image)
     elements = {}
@@ -294,7 +322,7 @@ def command_measure(args):
     try:
         with Image.open(args.bild) as image:
             print_colours(measure(image))
-    except (OSError, UnidentifiedImageError, ValueError):
+    except (OSError, UnidentifiedImageError, ValueError, Image.DecompressionBombError):
         raise BrandError("{} ist kein lesbares Bild.".format(args.bild))
 
 
