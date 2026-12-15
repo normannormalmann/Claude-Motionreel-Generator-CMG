@@ -25,7 +25,7 @@ $MinPythonMinor = 9
 $PythonPackages = @('playwright', 'pillow', 'numpy')
 # Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
 $VoicePackages = @('edge-tts', 'google-genai')
-$ToolFiles = @('selbsttest.py', 'sprecher.py', 'pruefen.py', 'rendern.py', 'szenen.py', 'bewegung.js', 'drei_d.py', 'STUDIO-REGELN.md', 'BEWEGUNG.md', 'DREI-D.md')
+$ToolFiles = @('selbsttest.py', 'sprecher.py', 'pruefen.py', 'rendern.py', 'szenen.py', 'bewegung.js', 'drei_d.py', 'marke.py', 'STUDIO-REGELN.md', 'BEWEGUNG.md', 'DREI-D.md')
 $LogFile = if ($env:CMG_LOG_FILE) { $env:CMG_LOG_FILE } else { Join-Path $env:TEMP 'cmg-install.log' }
 $ScriptDir = $PSScriptRoot
 # Die Python-Umgebung liegt bewusst außerhalb des Studio-Ordners: Dokumente werden oft per

@@ -213,7 +213,8 @@ class StudioBridge:
             # Ein fortgesetztes Gespräch erfährt den aktuellen Stand mit dem Auftrag; angezeigt wird nur der Auftrag.
             sent = state_note(internet, three_d) + "\n\n" + message if session else message
             self._process = subprocess.Popen(
-                args, cwd=str(self.studio_dir), env=dict(ps.tool_environment(), **self.extra_environment(), **self.progress.environment()),
+                args, cwd=str(self.studio_dir), env=dict(ps.tool_environment(), **self.extra_environment(), **self.progress.environment(),
+                                           CMG_INTERNET="1" if internet else "0"),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 **ps.hidden_process_flags(), **session_flags
             )

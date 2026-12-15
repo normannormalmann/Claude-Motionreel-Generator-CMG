@@ -19,6 +19,7 @@ endet das Skript mit Code 1.
 """
 
 import argparse
+import io
 import json
 import math
 import re
@@ -36,6 +37,8 @@ PIXEL_NOISE = 24  # von 255; kleinere Abweichungen sind Rauschen des Browsers an
 # So viele Bildpunkte dürfen stärker abweichen, je Punkt aus Breite plus Höhe: Kantenglättung nach einer Bewegung.
 # Kanten wachsen mit der Seitenlänge, nicht mit der Fläche – so bleiben kleine Reste auch in großen Formaten sichtbar.
 NOISE_PER_SIDE = 0.07
+OFF_BRAND_SHARE = 0.06  # ab diesem Anteil des Bildes fallen Farben außerhalb des Markenprofils auf
+STUDIO_DIR = Path(__file__).resolve().parent.parent
 SOLID_OPACITY = 0.6  # ab hier gilt ein Text als voll sichtbar
 BLACK_SECONDS = 0.5
 FREEZE_SECONDS = 4.0
@@ -293,6 +296,7 @@ def inspect_page(page, moments, width, height, report):
     if blank:
         report.add(NOTE, "Leeres (einfarbiges) Bild bei {} s. Fix: prüfen, ob dort etwas zu sehen sein soll.".format(
             ", ".join("{:.1f}".format(moment) for moment in blank)))
+    check_brand(shots, report)
     # Rückwärts noch einmal: Jeder Zeitpunkt muss unabhängig von der Reihenfolge gleich aussehen.
     for moment in reversed(moments):
         page.evaluate(SEEK, moment)
@@ -300,6 +304,31 @@ def inspect_page(page, moments, width, height, report):
             report.add(ERROR, "Das Bild bei {:.1f} s sieht nicht bei jedem Aufruf gleich aus. Fix: seek(t) muss "
                               "den ganzen Zustand aus t berechnen, ohne Reste vom vorigen Aufruf.".format(moment))
             break
+
+
+def check_brand(shots, report, studio=None):
+    """Gibt es ein Markenprofil (assets/marke.json), fallen Bilder mit fremden Farbtönen auf."""
+    try:
+        import marke
+    except ImportError:
+        return
+    try:
+        profile = marke.load(studio or STUDIO_DIR)
+    except marke.BrandError as error:
+        report.add(NOTE, "{} Fix: mit tools/marke.py anlegen neu speichern.".format(error))
+        return
+    if not profile:
+        return
+    from PIL import Image
+    off = []
+    for moment, shot in shots.items():
+        with Image.open(io.BytesIO(shot)) as image:
+            if marke.off_brand_share(image, profile) > OFF_BRAND_SHARE:
+                off.append(moment)
+    if off:
+        report.add(NOTE, "Bei {} s haben größere Flächen Farbtöne außerhalb des Markenprofils „{}“. Fix: die Farben "
+                         "aus assets/marke.json verwenden; bei Fotos, gewollten Bildern und Überblendungen zwischen zwei Markenfarben übergehen.".format(
+                             ", ".join("{:.1f}".format(moment) for moment in off), profile["name"]))
 
 
 def command_frames(args):
