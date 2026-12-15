@@ -84,8 +84,9 @@ class StudioServer(ThreadingHTTPServer):
         self.voice = VoiceSettings(bridge.data_dir)
         self.voice_tools = VoiceTools(studio_dir)
         bridge.extra_environment = self.voice.environment
-        self.settings = AppSettings(bridge.data_dir)
+        self.settings = AppSettings(bridge.data_dir, studio_dir)
         bridge.internet_allowed = self.settings.internet
+        bridge.three_d_allowed = self.settings.three_d
         self.updating = False
         # Schützt "Auftrag starten" und "Update starten" gegeneinander.
         self.job_lock = threading.Lock()
@@ -283,7 +284,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self._send_json(self.server.voice.update(data.get("service"), data.get("google_key"),
                                                                   data.get("language"), data.get("voice")))
         if path == "/api/settings":
-            return self._send_json(self.server.settings.update(self._read_json().get("internet")))
+            data = self._read_json()
+            return self._send_json(self.server.settings.update(data.get("internet"), data.get("drei_d")))
         if path == "/api/voice/sample":
             return self._voice_sample(self._read_json())
         if path == "/api/conversations/open":

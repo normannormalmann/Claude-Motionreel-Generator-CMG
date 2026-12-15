@@ -15,6 +15,7 @@
 - `tools/rendern.py` rendert eine Animation zu MP4 samt Kontaktübersicht. Rendere immer damit, schreibe kein eigenes Render-Skript.
 - `tools/BEWEGUNG.md` beschreibt, wie Bewegung gestaltet wird (Bewegungscharakter, Choreografie, typische Fehler).
 - `tools/bewegung.js` liefert Kurven und Übergänge als Funktionen der Zeit. Nutze sie, statt eigene zu schreiben.
+- `tools/DREI-D.md` gilt für 3D-Szenen mit three.js – nur, wenn das Studio 3D als eingeschaltet meldet.
 - `tools/sprecher.py` erzeugt Sprecherstimme, Zeitleiste und Untertitel für Erklärvideos.
 
 ## Technischer Aufbau

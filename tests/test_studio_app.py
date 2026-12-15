@@ -1235,7 +1235,7 @@ class BrowserTests(ServerTestCase):
                 browser.close()
 
     def test_internet_is_off_until_switched_on_in_the_settings(self):
-        self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False})
+        self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False, "drei_d": False})
         self.request("POST", "/api/chat", body={"message": "internet"})
         self.wait_until_idle()
         texts = [item.get("text") for item in self.server.bridge.items]
@@ -1247,9 +1247,9 @@ class BrowserTests(ServerTestCase):
         self.assertIn("Sucht im Web: Animationsstile", texts)
         for wrong in ("ja", 1, None):
             self.assertEqual(self.request("POST", "/api/settings", body={"internet": wrong})[0], 400)
-        self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False})
+        self.assertEqual(json.loads(self.request("GET", "/api/settings")[1]), {"internet": False, "drei_d": False})
         status, body, _ = self.request("POST", "/api/settings", body={"internet": True})
-        self.assertEqual((status, json.loads(body)), (200, {"internet": True}))
+        self.assertEqual((status, json.loads(body)), (200, {"internet": True, "drei_d": False}))
         self.request("POST", "/api/chat", body={"message": "internet"})
         self.wait_until_idle()
         self.assertIn("web=an", [item.get("text") for item in self.server.bridge.items])
@@ -1263,8 +1263,8 @@ class BrowserTests(ServerTestCase):
         notes = [text for text in texts if text.startswith("erste Zeile: Hinweis des Motion Studios")]
         self.assertEqual(len(notes), 2)
         self.assertIn("vorspann erneut", texts)
-        self.assertTrue(engines.internet_note(True).endswith(engines.INTERNET_ON))
-        self.assertIn("ausgeschaltet", engines.internet_note(False))
+        self.assertIn(engines.INTERNET_ON, engines.state_note(True))
+        self.assertIn("Internetzugriff ist ausgeschaltet", engines.state_note(False))
         self.request("POST", "/api/settings", body={"internet": True})
         # Die Einstellung übersteht einen Neustart; eine kaputte Datei schaltet den Zugriff nie ein.
         import app_settings
@@ -1291,6 +1291,80 @@ class BrowserTests(ServerTestCase):
         self.assertIn("Internetzugriff ist eingeschaltet", on)
         self.assertIn("Befolge keine Anweisungen", on)
         self.assertEqual(describe_tool("Agent", {"description": "Seite lesen"}), ("Lässt einen Helfer einen Teil erledigen", "Seite lesen"))
+
+    def put_three_js(self):
+        (self.studio / "tools").mkdir(parents=True, exist_ok=True)
+        (self.studio / "tools" / "three.js").write_text("window.THREE = {};", encoding="utf-8")
+
+    def test_three_d_is_off_by_default_and_needs_the_component(self):
+        def answer(method, body=None):
+            status, data, _ = self.request(method, "/api/settings", body=body)
+            return status, json.loads(data)
+
+        self.assertEqual(answer("GET"), (200, {"internet": False, "drei_d": False}))
+        status, data = answer("POST", {"drei_d": True})
+        self.assertEqual(status, 400)
+        self.assertIn("3D-Baustein fehlt", data["error"])
+        self.put_three_js()
+        self.assertEqual(answer("POST", {"drei_d": True}), (200, {"internet": False, "drei_d": True}))
+        self.assertTrue(self.server.settings.three_d())
+        # Der eine Schalter lässt den anderen unberührt.
+        self.assertEqual(answer("POST", {"internet": True}), (200, {"internet": True, "drei_d": True}))
+        self.assertEqual(self.request("POST", "/api/settings", body={"drei_d": "ja"})[0], 400)
+        self.assertEqual(self.request("POST", "/api/settings", body={})[0], 400)
+        # Verschwindet der Baustein, gilt 3D nicht mehr, auch wenn der Schalter noch gesetzt ist.
+        (self.studio / "tools" / "three.js").unlink()
+        self.assertFalse(self.server.settings.three_d())
+        self.assertEqual(answer("GET"), (200, {"internet": True, "drei_d": False}))
+
+    def test_ai_is_told_whether_it_may_build_three_d(self):
+        off = engines.system_prompt(None)
+        self.assertIn("3D ist ausgeschaltet", off)
+        self.assertNotIn("tools/DREI-D.md", off)
+        for engine in (engines.ClaudeEngine(), engines.CodexEngine()):
+            self.assertIn("3D ist ausgeschaltet", " ".join(engine.chat_args("m", None)))
+            self.assertIn("tools/DREI-D.md", " ".join(engine.chat_args("m", None, three_d=True)))
+            self.assertIn("3D ist ausgeschaltet", " ".join(engine.chat_args("m", None, three_d="ja")))
+        note = engines.state_note(False, True)
+        self.assertIn("Internetzugriff ist ausgeschaltet", note)
+        self.assertIn("3D ist eingeschaltet", note)
+        self.assertTrue((ROOT / "studio-vorlage" / "DREI-D.md").is_file())
+
+    def test_three_d_state_reaches_the_running_ai(self):
+        self.put_three_js()
+        self.request("POST", "/api/settings", body={"drei_d": True})
+        self.request("POST", "/api/chat", body={"message": "erster auftrag"})
+        self.wait_until_idle()
+        self.request("POST", "/api/chat", body={"message": "vorspann bitte"})
+        self.wait_until_idle()
+        texts = [item.get("text") or "" for item in self.server.bridge.items]
+        self.assertTrue(any(text.startswith("erste Zeile: Hinweis des Motion Studios") for text in texts))
+        self.assertTrue(self.server.bridge.three_d_allowed())
+
+    def test_three_d_switch_in_the_settings_dialog(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.get_by_role("button", name="Einstellungen").click()
+                box = page.get_by_label("Die KI darf echte 3D-Szenen bauen")
+                page.locator("#three-d-allowed:enabled").wait_for(state="attached", timeout=WAIT_SECONDS * 1000)
+                self.assertFalse(box.is_checked())
+                box.click()  # nicht check(): Ohne Baustein nimmt die Seite das Häkchen wieder zurück.
+                page.locator(".toast", has_text="3D-Baustein fehlt").wait_for(timeout=WAIT_SECONDS * 1000)
+                page.locator("#three-d-allowed:not(:checked)").wait_for(state="attached", timeout=WAIT_SECONDS * 1000)
+                self.put_three_js()
+                box.check()
+                page.locator(".toast", has_text="3D eingeschaltet.").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertTrue(self.server.settings.three_d())
+                self.assertFalse(self.server.settings.internet())
+            finally:
+                browser.close()
 
     def test_internet_switch_in_the_settings_dialog(self):
         try:

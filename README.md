@@ -170,6 +170,10 @@ Unter dem Eingabefeld öffnet **„Stil wählen“** eine Übersicht mit 38 Stil
 
 Standardmäßig bekommt die KI keine Werkzeuge für das Internet und ist angewiesen, nichts abzurufen. Unter **„Einstellungen“** kannst du erlauben, dass sie Links öffnet und im Web sucht, zum Beispiel um sich eine Webseite als Vorlage anzusehen. Der Schalter ist keine technische Sperre: Die KI arbeitet mit einer Konsole auf deinem Rechner. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf deinem Rechner mit deinen Rechten.
 
+### 3D
+
+Unter **„Einstellungen“** kannst du erlauben, dass die KI echte 3D-Szenen baut: räumliche Gegenstände, Drehungen, Kamerafahrten. Dafür lädt der Installer die freie Bibliothek [three.js](https://threejs.org) (MIT-Lizenz) in einer geprüften Version. Eine Grafikkarte ist nicht nötig. 3D-Videos brauchen beim Rendern länger: ein Video von 30 Sekunden einige Minuten, in voller Auflösung mehr. Standardmäßig ist 3D aus.
+
 ### Fortschritt und Rückmeldung
 
 Während die KI arbeitet, zeigt eine Leiste über dem Eingabefeld, wo sie gerade steht: **Planen → Stimme → Bauen → Prüfen → Rendern**. Beim Rendern siehst du, wie viele Bilder schon fertig sind.
@@ -229,6 +233,7 @@ Eigene Vorlagen liegen als `presets.json` im Studio-Ordner. So sind sie in deine
 | **edge-tts** und **google-genai** (Python-Pakete) | Sprecherstimme für Erklärvideos (Microsoft bzw. Google) |
 | **Chromium** (über Playwright) | Ein unsichtbarer Browser, der die Animation abfotografiert |
 | **FFmpeg** | Setzt die Einzelbilder zu einer MP4-Datei zusammen |
+| **three.js** | Bibliothek für 3D-Szenen (nur genutzt, wenn du 3D einschaltest) |
 | **Node.js** | Hilfswerkzeug für Claude (optional) |
 | **Git** (nur Windows) | Wird von Claude Code unter Windows benötigt |
 | **Homebrew** (nur Mac) | Paketverwaltung, über die Python und FFmpeg installiert werden |

@@ -158,23 +158,30 @@
 
   // ------------------------------------------------------------ Internet
 
-  async function loadInternet() {
-    const box = $('internet-allowed');
+  // Schalter im Dialog: Häkchen, Name der Einstellung beim Server, Meldungen nach dem Umschalten.
+  const SWITCHES = [
+    { box: 'internet-allowed', key: 'internet', on: 'Internetzugriff eingeschaltet.', off: 'Internetzugriff ausgeschaltet.' },
+    { box: 'three-d-allowed', key: 'drei_d', on: '3D eingeschaltet.', off: '3D ausgeschaltet.' },
+  ];
+
+  async function loadSwitches() {
+    const boxes = SWITCHES.map((entry) => $(entry.box));
     // Bis der gespeicherte Stand da ist, lässt sich nichts umschalten – sonst überschreibt die Antwort die Wahl.
-    box.disabled = true;
+    boxes.forEach((box) => { box.disabled = true; });
     try {
-      box.checked = (await tools.api('/api/settings')).internet === true;
-    } catch (error) { /* Ohne Antwort bleibt der Schalter aus – das ist auch der Standard. */ }
-    box.disabled = false;
+      const saved = await tools.api('/api/settings');
+      SWITCHES.forEach((entry, index) => { boxes[index].checked = saved[entry.key] === true; });
+    } catch (error) { /* Ohne Antwort bleiben die Schalter aus – das ist auch der Standard. */ }
+    boxes.forEach((box) => { box.disabled = false; });
   }
 
-  async function saveInternet() {
-    const box = $('internet-allowed');
+  async function saveSwitch(entry) {
+    const box = $(entry.box);
     const wanted = box.checked;
     try {
-      const saved = await tools.postJson('/api/settings', { internet: wanted });
-      box.checked = saved.internet === true;
-      tools.toast(box.checked ? t('Internetzugriff eingeschaltet.') : t('Internetzugriff ausgeschaltet.'));
+      const saved = await tools.postJson('/api/settings', { [entry.key]: wanted });
+      box.checked = saved[entry.key] === true;
+      tools.toast(t(box.checked ? entry.on : entry.off));
     } catch (error) {
       box.checked = !wanted;
       tools.toast(error.message);
@@ -184,7 +191,7 @@
   async function open() {
     $('settings').hidden = false;
     $('settings-close').focus();
-    loadInternet();
+    loadSwitches();
     await loadVoice();
     loadVoices();
   }
@@ -195,7 +202,7 @@
     $('settings-close').addEventListener('click', close);
     $('settings').addEventListener('click', (event) => { if (event.target === $('settings')) close(); });
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
-    $('internet-allowed').addEventListener('change', saveInternet);
+    SWITCHES.forEach((entry) => $(entry.box).addEventListener('change', () => saveSwitch(entry)));
     $('voice-service').addEventListener('change', chooseVoiceService);
     $('voice-language').addEventListener('change', () => saveVoice(
       { language: $('voice-language').value }, t('Sprache der Sprecherstimme gespeichert.')));

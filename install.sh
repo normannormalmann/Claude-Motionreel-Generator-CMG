@@ -24,7 +24,7 @@ PREFERRED_PYTHONS=(python3.13 python3.12 python3.11 python3.10 python3)
 PYTHON_PACKAGES=(playwright pillow numpy)
 # Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
 VOICE_PACKAGES=(edge-tts google-genai)
-TOOL_FILES=(selbsttest.py sprecher.py pruefen.py rendern.py szenen.py bewegung.js STUDIO-REGELN.md BEWEGUNG.md)
+TOOL_FILES=(selbsttest.py sprecher.py pruefen.py rendern.py szenen.py bewegung.js drei_d.py STUDIO-REGELN.md BEWEGUNG.md DREI-D.md)
 LOG_FILE="${CMG_LOG_FILE:-${TMPDIR:-/tmp}/cmg-install.log}"
 
 OS_NAME=""
@@ -432,6 +432,10 @@ write_studio_files() {
   for file in "${TOOL_FILES[@]}"; do
     fetch_template "$file" "$STUDIO_DIR/tools/$file"
   done
+  # three.js für 3D-Videos: ein Zusatz. Scheitert das Laden, funktioniert alles andere trotzdem.
+  if ! "$VENV_PYTHON" "$STUDIO_DIR/tools/drei_d.py" einrichten; then
+    warn "Der 3D-Baustein (three.js) ließ sich nicht einrichten. 3D-Videos stehen damit nicht zur Verfügung; alles andere funktioniert."
+  fi
 
   if [ -f "$STUDIO_DIR/CLAUDE.md" ]; then
     ok "CLAUDE.md vorhanden – bleibt unverändert"
