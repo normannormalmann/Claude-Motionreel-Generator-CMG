@@ -10,6 +10,7 @@ three.js steht unter der MIT-Lizenz (Copyright 2010-2026 Three.js Authors); der 
 
 import argparse
 import hashlib
+import http.client
 import io
 import re
 import sys
@@ -26,6 +27,8 @@ FILES = {
     "three.module.js": "9052042d676cb0fdc1ddfefe193053f34b7ac0513a616fdac4535d49987812ea",
 }
 TARGET_NAME = "three.js"
+FILE_END = "})();\n"  # daran ist eine vollständig geschriebene Datei zu erkennen
+FILE_START = "/**\n * @license\n * three.js {} "
 MAX_BYTES = 8_000_000
 TIMEOUT_SECONDS = 60
 TEST_SIZE = (320, 180)
@@ -91,11 +94,11 @@ def build_classic(core, module):
     passed_on = ", ".join("{}: __core.{}".format(outer, inner) for inner, outer in names(reexported.group(1)))
     body = module[:module_exports[-1].start()]
     body = body.replace(imported.group(0), "const {" + destructured + "} = __core;\n").replace(reexported.group(0), "")
-    return ("/**\n * @license\n * three.js {} – Copyright 2010-2026 Three.js Authors\n * SPDX-License-Identifier: MIT\n"
+    return (FILE_START.replace("{}", "{{}}").format() + "– Copyright 2010-2026 Three.js Authors\n * SPDX-License-Identifier: MIT\n"
             " * Vom Motion Studio aus build/three.core.js und build/three.module.js zusammengesetzt.\n */\n"
             "window.THREE = (function () {{\nconst __core = (function () {{\n{}}})();\n{}"
-            "return Object.assign({{{}}}, {{{}}});\n}})();\n").format(
-                THREE_VERSION, core_body, body, passed_on, as_object(names(module_exports[-1].group(1))))
+            "return Object.assign({{{}}}, {{{}}});\n").format(
+                THREE_VERSION, core_body, body, passed_on, as_object(names(module_exports[-1].group(1)))) + FILE_END
 
 
 def download(name):
@@ -103,7 +106,7 @@ def download(name):
     try:
         with urllib.request.urlopen(url, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 – feste https-Adresse
             data = response.read(MAX_BYTES + 1)
-    except (urllib.error.URLError, OSError) as error:
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
         raise ThreeError("three.js ließ sich nicht laden ({}). Besteht eine Internetverbindung?".format(
             getattr(error, "reason", error)))
     if len(data) > MAX_BYTES:
@@ -123,11 +126,12 @@ def target_path(folder=None):
 
 
 def is_current(target):
+    """Richtige Version und vollständig? Eine abgeschnittene oder fremde Datei wird neu gebaut."""
     try:
-        with target.open(encoding="utf-8") as handle:
-            return "three.js {} ".format(THREE_VERSION) in handle.read(300)
+        data = target.read_bytes()
     except OSError:
         return False
+    return data.startswith(FILE_START.format(THREE_VERSION).encode()) and data.endswith(FILE_END.encode())
 
 
 def install(target, fetch=download):
@@ -137,8 +141,12 @@ def install(target, fetch=download):
     sources = {name: verified(name, fetch(name)) for name in FILES}
     text = build_classic(sources["three.core.js"], sources["three.module.js"])
     temp = target.with_suffix(".tmp")
-    temp.write_text(text, encoding="utf-8", newline="\n")
-    temp.replace(target)
+    try:
+        temp.write_text(text, encoding="utf-8", newline="\n")
+        temp.replace(target)
+    except OSError as error:
+        temp.unlink(missing_ok=True)
+        raise ThreeError("three.js ließ sich nicht speichern: {}".format(error))
     return True
 
 

@@ -1315,6 +1315,7 @@ class BrowserTests(ServerTestCase):
         # Verschwindet der Baustein, gilt 3D nicht mehr, auch wenn der Schalter noch gesetzt ist.
         (self.studio / "tools" / "three.js").unlink()
         self.assertFalse(self.server.settings.three_d())
+        self.assertEqual(answer("GET"), (200, {"internet": True, "drei_d": False}))
 
     def test_ai_is_told_whether_it_may_build_three_d(self):
         off = engines.system_prompt(None)

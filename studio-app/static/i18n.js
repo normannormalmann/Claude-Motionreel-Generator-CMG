@@ -350,6 +350,7 @@
     'Internetzugriff ausgeschaltet.': 'Internet access switched off.',
     'Unbekannte Einstellung für den Internetzugriff.': 'Unknown setting for internet access.',
     '3D': '3D',
+    'Keine Einstellung angegeben.': 'No setting given.',
     'Die KI darf echte 3D-Szenen bauen': 'The AI may build real 3D scenes',
     'Für räumliche Gegenstände, Drehungen und Kamerafahrten. Gilt ab dem nächsten Auftrag. 3D-Videos brauchen beim Rendern deutlich länger, vor allem in voller Auflösung.': 'For three-dimensional objects, rotations and camera moves. Applies from the next request. 3D videos take considerably longer to render, especially at full resolution.',
     '3D eingeschaltet.': '3D switched on.',

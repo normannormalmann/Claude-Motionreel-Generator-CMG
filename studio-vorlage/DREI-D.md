@@ -44,7 +44,7 @@ window.seek(0);
 - **Nur `seek(t)` zeichnet.** Kein `setAnimationLoop`, kein `requestAnimationFrame`, kein `THREE.Timer`, keine `Clock`. `renderer.render` steht als letzte Zeile in `seek`.
 - **Alles aus `t`.** Setze Position, Drehung, Größe, Farbe und Kamera in jedem Aufruf vollständig neu. Nie `rotation.y += …` und kein Wert, der sich den vorigen Aufruf merkt.
 - **Keine Simulation.** Keine Federn, Partikel oder Physik, die Schritt für Schritt rechnen. Nimm Formeln von `t` (`B.feder`, `B.stoss`, Sinus) und für Streuung `B.zufall(startwert)` einmal beim Aufbau.
-- **Fertige Animationen** (`AnimationMixer`) nur mit `mixer.setTime(t)`, nie mit `mixer.update(delta)`.
+- **Fertige Animationen** (`AnimationMixer`) nur mit `mixer.setTime(t)`, nie mit `mixer.update(delta)`. Läuft eine Aktion nur einmal (`LoopOnce`), setze `clampWhenFinished = true` und rufe in `seek` vor `mixer.setTime(t)` jedes Mal `action.reset()` auf – sonst bleibt sie nach einem Sprung zurück am Ende stehen. Den Hinweis „Medium wird abgespielt“ von `tools/pruefen.py` darfst du bei `action.play()` übergehen.
 - **Eigene Shader:** die Zeit als Uniform von außen setzen (`material.uniforms.uZeit.value = t`), nicht über eingebaute Uhren.
 - **Nur WebGL.** Kein WebGPU und kein `three/webgpu`. Zusatzmodule von three.js (Controls, Loader, Nachbearbeitung, Schrift-Geometrie) sind nicht vorhanden.
 - **Nichts nachladen.** Keine Modelle, Texturen oder Schriften aus Dateien oder aus dem Netz. Baue Körper aus den Grundformen (`BoxGeometry`, `SphereGeometry`, `CylinderGeometry`, `TorusGeometry`, `ExtrudeGeometry` aus einer `Shape`, `LatheGeometry`) und Texturen bei Bedarf mit einer `CanvasTexture`.

@@ -83,6 +83,22 @@ class InstallTests(unittest.TestCase):
         self.assertTrue(drei_d.install(self.target, lambda name: self.sources[name]))
         self.assertTrue(drei_d.is_current(self.target))
 
+    def test_a_cut_off_or_unreadable_file_is_rebuilt(self):
+        drei_d.install(self.target, lambda name: self.sources[name])
+        whole = self.target.read_bytes()
+        for broken in (whole[:-20], b"\xff\xfe" + whole):
+            self.target.write_bytes(broken)
+            self.assertFalse(drei_d.is_current(self.target))
+            self.assertTrue(drei_d.install(self.target, lambda name: self.sources[name]))
+            self.assertEqual(self.target.read_bytes(), whole)
+
+    def test_a_folder_that_cannot_be_written_gives_a_plain_message(self):
+        with mock.patch.object(drei_d, "download", side_effect=lambda name: self.sources[name]):
+            with mock.patch.object(drei_d.install, "__defaults__", (drei_d.download,)):
+                code, output = run(["einrichten", "--ordner", str(self.dir / "gibt" / "es" / "nicht")])
+        self.assertEqual(code, 1)
+        self.assertIn("FEHLER three.js ließ sich nicht speichern", output)
+
     def test_missing_network_is_explained_in_plain_words(self):
         with mock.patch.object(drei_d.urllib.request, "urlopen", side_effect=urllib.error.URLError("kein Netz")):
             code, output = run(["einrichten", "--ordner", str(self.dir)])

@@ -33,23 +33,28 @@ class AppSettings:
         # Nur ein ausdrückliches true schaltet ein: Eine kaputte Datei darf nie etwas freigeben.
         return {name: data.get(name) is True for name in SWITCHES}
 
+    def _shown(self, data):
+        """3D gilt nur, solange der Baustein auch da ist – etwa nach einem Umzug des Studio-Ordners."""
+        return dict(data, drei_d=data["drei_d"] and self.three_ready())
+
     def three_ready(self):
         """Liegt three.js im Studio-Ordner? Ohne die Datei kann kein 3D-Video entstehen."""
         return bool(self.studio_dir) and (self.studio_dir / THREE_FILE).is_file()
 
     def status(self):
         with self._lock:
-            return self._load()
+            return self._shown(self._load())
 
     def internet(self):
         return self.status()["internet"]
 
     def three_d(self):
-        """3D gilt nur, solange der Baustein auch da ist – etwa nach einem Umzug des Studio-Ordners."""
-        return self.status()["drei_d"] and self.three_ready()
+        return self.status()["drei_d"]
 
     def update(self, internet=None, drei_d=None):
-        if internet is None and drei_d is None or internet is not None and not isinstance(internet, bool):
+        if internet is None and drei_d is None:
+            raise AppSettingsError("Keine Einstellung angegeben.")
+        if internet is not None and not isinstance(internet, bool):
             raise AppSettingsError("Unbekannte Einstellung für den Internetzugriff.")
         if drei_d is not None and not isinstance(drei_d, bool):
             raise AppSettingsError("Unbekannte Einstellung für 3D.")
@@ -62,4 +67,4 @@ class AppSettings:
             temp = self.path.with_suffix(".tmp")
             temp.write_text(json.dumps(data), encoding="utf-8")
             os.replace(temp, self.path)
-            return data
+            return self._shown(data)
