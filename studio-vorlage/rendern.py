@@ -38,6 +38,7 @@ TEMP_PREFIX = "cmg-rendern-"
 CONTACT_FRAMES = 12
 CONTACT_COLUMNS = 4
 CONTACT_THUMB_WIDTH = 480
+CONTACT_SCENE_SECONDS = 0.3  # so kurz nach Szenenbeginn zeigt die Übersicht ein Bild
 PROGRESS_SECONDS = 5.0  # Abstand der Fortschrittszeilen
 PROGRESS_FILE_SECONDS = 0.5  # Abstand der Meldungen an das Studio
 PROGRESS_VARIABLE = "CMG_FORTSCHRITT"  # Datei, in der das Studio den Fortschritt mitliest
@@ -98,10 +99,28 @@ def frame_path(frame_dir, index):
     return Path(frame_dir) / "frame_{:06d}.png".format(index)
 
 
-def contact_frames(total, wanted=CONTACT_FRAMES):
-    """Gleichmäßig verteilte Bildnummern, weder ganz am Anfang noch ganz am Ende."""
+def contact_frames(total, wanted=CONTACT_FRAMES, scene_frames=()):
+    """Bildnummern für die Übersicht: zuerst die Szenenbeginne, der Rest gleichmäßig verteilt."""
     count = min(total, wanted)
-    return [int(total * (index + 0.5) / count) for index in range(count)]
+    starts = sorted({frame for frame in scene_frames if 0 <= frame < total})
+    # Mehr Szenen als Plätze: gleichmäßig über das ganze Video auswählen, nicht nur die ersten.
+    chosen = starts if len(starts) <= count else sorted({starts[int(len(starts) * (index + 0.5) / count)]
+                                                         for index in range(count)})
+    spread = [int(total * (index + 0.5) / count) for index in range(count)]
+    # Von den gleichmäßigen Bildern bleiben die, die am weitesten von einem schon gewählten entfernt sind.
+    while len(chosen) < count:
+        rest = [frame for frame in spread if frame not in chosen]
+        chosen.append(max(rest, key=lambda frame: min((abs(frame - other) for other in chosen), default=total)))
+    return sorted(chosen)
+
+
+def scene_frames(scenes, fps, total):
+    """Bildnummer kurz nach jedem Szenenbeginn, mit der Nummer der Szene."""
+    frames = {}
+    for number, scene in enumerate(scenes, start=1):
+        frame = min(total - 1, int(round((scene["start"] + CONTACT_SCENE_SECONDS) * fps)))
+        frames.setdefault(frame, number)
+    return frames
 
 
 def contact_path(output, requested):
@@ -232,7 +251,7 @@ def encode_video(ffmpeg, frame_dir, fps, output, bitrate=None):
                       "Datenträger voll?). Meldung: {}".format(message or "keine"))
 
 
-def write_contact_sheet(frame_dir, indexes, fps, output):
+def write_contact_sheet(frame_dir, indexes, fps, output, scene_numbers=None):
     """Übersicht ausgewählter Bilder in einem Raster, jedes mit seinem Zeitpunkt beschriftet."""
     from PIL import Image, ImageDraw
     with Image.open(frame_path(frame_dir, indexes[0])) as first:
@@ -245,6 +264,8 @@ def write_contact_sheet(frame_dir, indexes, fps, output):
         with Image.open(frame_path(frame_dir, index)) as frame:
             sheet.paste(frame.convert("RGB").resize(thumb), (left, top))
         label = "{:.1f} s".format(index / fps)
+        if scene_numbers and index in scene_numbers:
+            label += " - Szene {}".format(scene_numbers[index])
         box = draw.textbbox((left + 8, top + 6), label)
         draw.rectangle((box[0] - 4, box[1] - 3, box[2] + 4, box[3] + 3), fill=(0, 0, 0))
         draw.text((left + 8, top + 6), label, fill=(255, 255, 255))
@@ -346,7 +367,8 @@ def render(args):
             add_sound(ffmpeg, work / "stumm.mp4", args, seconds, finished)
         output = deliver(finished, output)
         sheet = contact_path(output, args.kontakt)
-        write_contact_sheet(frames, contact_frames(total), args.fps, sheet)
+        marked = scene_frames(scenes, args.fps, total)
+        write_contact_sheet(frames, contact_frames(total, scene_frames=marked), args.fps, sheet, marked)
         print("Video gespeichert: {} ({:.1f} s, {})".format(output, seconds, "mit Ton" if has_sound else "ohne Ton"))
         print("Kontaktübersicht: {}".format(sheet))
         write_scenes(output, seconds, scenes)

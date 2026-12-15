@@ -5,12 +5,12 @@ Aufrufe unten immer mit dem Python aus `CLAUDE.md`.
 
 ## Ablauf für jedes neue Video
 
-1. **Look festlegen.** Bevor du animierst: Farben als Hex-Werte, Schriften, Schriftgrößen, Abstände. Marken-Vorgaben der Person gehen vor.
+1. **Look festlegen.** Bevor du animierst: Farben als Hex-Werte, Schriften, Schriftgrößen, Abstände – und den Bewegungscharakter. Lies dazu `tools/BEWEGUNG.md`. Marken-Vorgaben der Person gehen vor.
 2. **Ablaufplan.** Bei Videos über 15 Sekunden und bei jedem Video mit Sprecherstimme zuerst nur den Plan schreiben, noch nichts rendern (siehe „Ablaufplan zur Freigabe“).
 3. **Bauen.** Eine HTML-Datei mit `window.seek(timeInSeconds)`.
 4. **Prüfen vor dem Rendern.** `tools/pruefen.py code <datei.html>` und `tools/pruefen.py bild <datei.html> --dauer <Sekunden>`. Jeden FEHLER beheben, Hinweise abwägen.
 5. **Vorschau rendern** mit `tools/rendern.py` (siehe „Rendern“), Kontaktübersicht ansehen, höchstens zwei Korrekturrunden.
-6. **Prüfen nach dem Rendern.** `tools/pruefen.py video <vorschau.mp4>`.
+6. **Prüfen nach dem Rendern.** `tools/pruefen.py video <vorschau.mp4>`. Meldet es einen harten Bildsprung mitten in einer Szene oder Stille, sieh dir die Stelle an und behebe sie, wenn sie nicht gewollt ist.
 
 `tools/pruefen.py bild` nimmt 960 × 540 an. Hat die Animation ein anderes Format, gib `--breite` und `--hoehe` an (z. B. 540 und 960 für Hochformat). Die Animation muss sich an die Größe des Browserfensters anpassen.
 
@@ -25,13 +25,13 @@ Rendere immer mit `tools/rendern.py`. Schreibe kein eigenes Render-Skript und le
 - Mit Sprecherstimme: `--ton projekte/<Gespräch>/ton` unterlegt die Stimme und kopiert die Untertiteldatei neben das Video. `--dauer` kann dann entfallen: Es gilt `ZEITLEISTE.dauer` plus eine Sekunde Ausklang (änderbar mit `--ausklang`). Gibst du `--dauer` trotzdem an, muss sie mindestens so lang sein wie die Stimme. Musik zusätzlich: `--musik assets/<datei>`.
 - Nur Musik, keine Stimme: `--musik assets/<datei>` ohne `--ton`. Die Musik wird am Ende ausgeblendet.
 - Eine finale Version oder ein langes Video braucht mehrere Minuten. Starte den Befehl dann mit einem langen Zeitlimit (zehn Minuten), damit er nicht mittendrin abbricht.
-- Sieh dir danach die Kontaktübersicht an (bis zu zwölf Bilder mit Zeitangabe).
+- Sieh dir danach die Kontaktübersicht an (bis zu zwölf Bilder mit Zeitangabe). Sie zeigt die Szenen kurz nach ihrem Beginn („4.8 s - Szene 2“; bei mehr als zwölf Szenen eine Auswahl) – achte dort besonders auf den Übergang.
 - Neben dem Video entsteht `<name>.szenen.json`. Daraus zeigt das Studio eine Zeitleiste, auf der die Person eine Szene auswählt. Mit Sprecherstimme kommen die Szenen aus den Überschriften des Sprechertexts. Ohne Stimme gib sie in der Animation an: `window.SZENEN = [{ name: 'Intro', start: 0 }, { name: 'Produkt', start: 4.5 }];` – kurze, verständliche Namen, `start` in Sekunden, passend zu den Szenen im Ablaufplan. Meldet das Werkzeug „Keine Szenen gefunden“, ergänze `window.SZENEN` und rendere neu.
 - Hilfsdateien zur Fehlersuche gehören in `projekte/<Gespräch>/`, nicht in den Temp-Ordner des Systems, und werden danach gelöscht.
 
 ## Ablaufplan zur Freigabe
 
-Der Plan ist eine kurze Liste, eine Zeile pro Szene: Zeit, Aussage, was zu sehen ist, wie es sich bewegt. Bei Sprecherstimme zusätzlich der vollständige Sprechertext. Schreibe als letzte Zeile der Antwort genau `<<ABLAUFPLAN>>` – das Studio zeigt der Person dann einen Knopf zur Freigabe. Beginne erst nach der Freigabe mit dem Bauen. Ändert die Person den Plan, zeige ihn erneut mit derselben letzten Zeile.
+Der Plan beginnt mit einer Zeile zum Look und einer zur Bewegung (Bewegungscharakter aus `tools/BEWEGUNG.md` in einfachen Worten). Dann eine kurze Liste, eine Zeile pro Szene: Zeit, Aussage, was zu sehen ist, wie es sich bewegt. Bei Sprecherstimme zusätzlich der vollständige Sprechertext. Schreibe als letzte Zeile der Antwort genau `<<ABLAUFPLAN>>` – das Studio zeigt der Person dann einen Knopf zur Freigabe. Beginne erst nach der Freigabe mit dem Bauen. Ändert die Person den Plan, zeige ihn erneut mit derselben letzten Zeile.
 
 Kein Plan nötig bei kurzen Videos ohne Sprecher, bei Änderungen an einem bestehenden Video und wenn die Person schreibt, dass du direkt loslegen sollst.
 
