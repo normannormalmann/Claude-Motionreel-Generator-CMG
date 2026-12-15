@@ -5,7 +5,7 @@ Aufrufe unten immer mit dem Python aus `CLAUDE.md`.
 
 ## Ablauf für jedes neue Video
 
-1. **Look festlegen.** Bevor du animierst: Farben als Hex-Werte, Schriften, Schriftgrößen, Abstände – und den Bewegungscharakter. Lies dazu `tools/BEWEGUNG.md`. Marken-Vorgaben der Person gehen vor.
+1. **Look festlegen.** Bevor du animierst: Farben als Hex-Werte, Schriften, Schriftgrößen, Abstände – und den Bewegungscharakter. Lies dazu `tools/BEWEGUNG.md`. Marken-Vorgaben der Person gehen vor; gibt es `assets/marke.json`, gilt dieses Markenprofil (siehe „Markenprofil“).
 2. **Ablaufplan.** Bei Videos über 15 Sekunden und bei jedem Video mit Sprecherstimme zuerst nur den Plan schreiben, noch nichts rendern (siehe „Ablaufplan zur Freigabe“).
 3. **Bauen.** Eine HTML-Datei mit `window.seek(timeInSeconds)`.
 4. **Prüfen vor dem Rendern.** `tools/pruefen.py code <datei.html>` und `tools/pruefen.py bild <datei.html> --dauer <Sekunden>`. Jeden FEHLER beheben, Hinweise abwägen.
@@ -83,6 +83,17 @@ Steht im Auftrag eine Zeile „Stil: <Name> – <Beschreibung>“, hat die Perso
 - Auch die Bewegung gehört zum Stil: Knet- und Papierschnitt-Look ruckeln leicht (zum Beispiel 12 Schritte pro Sekunde über gerundete Zeit), Whiteboard und Strichzeichnung zeichnen sich auf, Pixel Art springt in ganzen Pixeln.
 - Lesbarkeit geht vor: Texte bleiben auch im gewählten Stil gut lesbar.
 - Nenne den Stil im Ablaufplan, damit die Person ihn bestätigen kann. Markenfarben oder ein Logo aus dem Auftrag bleiben erhalten und werden in den Stil eingepasst.
+
+## Markenprofil
+
+Ein Markenprofil hält die Farben einer Marke mit festen Rollen fest. Es liegt in `assets/marke.json` und gilt dann für jedes Video, solange die Person nichts anderes sagt.
+
+- **Rollen:** `hintergrund` (Grundfläche), `flaeche` (Karten und Kästen), `text` (Schrift und Linien), `akzent` (das eine, was hervorstechen soll), `akzent2` (sparsam). Benutze jede Farbe nur in ihrer Rolle. Der Akzent bleibt selten: höchstens ein Zehntel des Bildes.
+- **Benutzen:** `tools/marke.py zeigen` gibt das Profil und fertige CSS-Variablen aus (`--marke-hintergrund` …). Füge sie in die Animation ein und arbeite nur mit ihnen. Abstufungen entstehen durch Aufhellen, Abdunkeln oder Deckkraft derselben Farbe, nicht durch neue Farbtöne.
+- **Anlegen:** nur, wenn die Person es möchte. Miss zuerst: `tools/marke.py messen assets/logo.png` nennt die Farben eines Bildes; `tools/marke.py seite <Adresse>` die Farben und Schriften einer Webseite (nur bei eingeschaltetem Internetzugriff). Schlage dann die Rollen vor, lass sie bestätigen und speichere mit `tools/marke.py anlegen --name "…" --hintergrund "#…" --text "#…" --akzent "#…"` (optional `--flaeche`, `--akzent2`, `--schrift-ueberschrift`, `--schrift-text`).
+- **Lesbarkeit:** Meldet `anlegen` zu wenig Kontrast, sage es der Person und schlage eine dunklere oder hellere Abstufung vor. Ändere Markenfarben nie stillschweigend.
+- **Schriften:** Das Profil nennt nur Namen. Benutze eine Schrift nur, wenn sie auf dem Rechner oder in `assets` liegt; sonst eine ähnliche Systemschrift, und sage das dazu.
+- **Prüfung:** `tools/pruefen.py bild` meldet Bilder, in denen größere Flächen andere Farbtöne haben als das Profil. Bei Fotos und gewollten Bildern darfst du den Hinweis übergehen.
 
 ## Änderungen an einer Szene
 

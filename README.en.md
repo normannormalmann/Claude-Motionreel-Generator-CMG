@@ -184,6 +184,10 @@ Below the input field, **"Choose a style"** opens an overview of 38 styles, each
 
 By default the AI gets no tools for the internet and is instructed not to fetch anything. Under **"Settings"** you can allow it to open links and search the web, for example to look at a website as a reference. The switch is not a technical barrier: the AI works with a console on your computer. Only open pages you trust: the AI reads foreign content there and works on your computer with your rights.
 
+### Brand profile
+
+To make every video match your brand, the AI can create a brand profile: a few colours with fixed roles (background, surface, text, accent). Ask it, for example: “Create a brand profile from my logo in assets.” It measures the colours, suggests the roles and checks that text stays readable. The profile is stored as `assets/marke.json` in the studio folder and then applies to all new videos. With internet access switched on, the AI can also read the colours from a web page.
+
 ### 3D
 
 In **“Settings”** you can allow the AI to build real 3D scenes: three-dimensional objects, rotations, camera moves. For this the installer downloads the free library [three.js](https://threejs.org) (MIT licence) in a checked version. No graphics card is needed. 3D videos take longer to render: a 30-second video takes a few minutes, more at full resolution. 3D is off by default.

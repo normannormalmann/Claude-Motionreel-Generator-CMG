@@ -170,6 +170,10 @@ Unter dem Eingabefeld öffnet **„Stil wählen“** eine Übersicht mit 38 Stil
 
 Standardmäßig bekommt die KI keine Werkzeuge für das Internet und ist angewiesen, nichts abzurufen. Unter **„Einstellungen“** kannst du erlauben, dass sie Links öffnet und im Web sucht, zum Beispiel um sich eine Webseite als Vorlage anzusehen. Der Schalter ist keine technische Sperre: Die KI arbeitet mit einer Konsole auf deinem Rechner. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf deinem Rechner mit deinen Rechten.
 
+### Markenprofil
+
+Damit jedes Video zu deiner Marke passt, kann die KI ein Markenprofil anlegen: wenige Farben mit festen Rollen (Hintergrund, Fläche, Text, Akzent). Bitte sie zum Beispiel: „Lege ein Markenprofil aus meinem Logo in assets an.“ Sie misst die Farben, schlägt die Rollen vor und prüft, ob Text darauf gut lesbar ist. Das Profil liegt als `assets/marke.json` im Studio-Ordner und gilt dann für alle neuen Videos. Bei eingeschaltetem Internetzugriff kann die KI die Farben auch von einer Webseite ablesen.
+
 ### 3D
 
 Unter **„Einstellungen“** kannst du erlauben, dass die KI echte 3D-Szenen baut: räumliche Gegenstände, Drehungen, Kamerafahrten. Dafür lädt der Installer die freie Bibliothek [three.js](https://threejs.org) (MIT-Lizenz) in einer geprüften Version. Eine Grafikkarte ist nicht nötig. 3D-Videos brauchen beim Rendern länger: ein Video von 30 Sekunden einige Minuten, in voller Auflösung mehr. Standardmäßig ist 3D aus.

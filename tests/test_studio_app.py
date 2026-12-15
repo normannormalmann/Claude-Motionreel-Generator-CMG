@@ -49,6 +49,9 @@ REPO_MANIFEST = json.loads((ROOT / "versions.json").read_text(encoding="utf-8"))
 NEWER_MANIFEST = dict(REPO_MANIFEST, cmg="99.0.0")
 
 
+CLEANUP_ATTEMPTS = 25
+
+
 class HelperTests(unittest.TestCase):
     def test_describe_tool_translates_common_tools(self):
         self.assertEqual(describe_tool("Write", {"file_path": "/a/b/scene.html"})[0], "Erstellt scene.html")
@@ -296,6 +299,12 @@ class ServerTestCase(unittest.TestCase):
             time.sleep(0.1)
         self.server.shutdown()
         self.server.server_close()
+        # Unter Windows schreibt ein eben beendeter Auftrag manchmal noch einen Moment in den Ordner.
+        for _attempt in range(CLEANUP_ATTEMPTS):
+            try:
+                return self.temp.cleanup()
+            except OSError:
+                time.sleep(0.2)
         self.temp.cleanup()
 
     def request(self, method, path, body=None, headers=None, session=True):
@@ -1240,6 +1249,7 @@ class BrowserTests(ServerTestCase):
         self.wait_until_idle()
         texts = [item.get("text") for item in self.server.bridge.items]
         self.assertIn("web=aus", texts)
+        self.assertIn("netz=0", texts, "Werkzeuge wie tools/marke.py erfahren den Stand über die Umgebung")
         self.assertIn("Öffnet die Webseite: www.example.com", texts)
         # Eine unlesbare Adresse darf den Auftrag nicht hängen lassen.
         self.assertIn("Öffnet die Webseite: http://[::1", texts)
@@ -1253,6 +1263,7 @@ class BrowserTests(ServerTestCase):
         self.request("POST", "/api/chat", body={"message": "internet"})
         self.wait_until_idle()
         self.assertIn("web=an", [item.get("text") for item in self.server.bridge.items])
+        self.assertIn("netz=1", [item.get("text") for item in self.server.bridge.items])
         # Ein fortgesetztes Gespräch erfährt den neuen Stand mit dem Auftrag; angezeigt wird nur der Auftrag selbst.
         self.request("POST", "/api/chat", body={"message": "vorspann bitte"})
         self.wait_until_idle()

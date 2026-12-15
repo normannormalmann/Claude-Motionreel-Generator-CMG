@@ -47,6 +47,7 @@ def main():
         allowed = allowed[:allowed.index("--disallowedTools")] if "--disallowedTools" in allowed else allowed
         emit({"type": "assistant", "message": {"content": [
             {"type": "text", "text": "web={}".format("an" if "WebFetch" in allowed else "aus")},
+            {"type": "text", "text": "netz={}".format(os.environ.get("CMG_INTERNET"))},
             {"type": "tool_use", "name": "WebFetch", "input": {"url": "https://www.example.com/seite?x=1"}},
             {"type": "tool_use", "name": "WebFetch", "input": {"url": "http://[::1"}},
             {"type": "tool_use", "name": "WebSearch", "input": {"query": "Animationsstile"}}]}})
