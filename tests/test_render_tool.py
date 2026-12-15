@@ -66,6 +66,26 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(rendern.contact_frames(120, 12), [5, 15, 25, 35, 45, 55, 65, 75, 85, 95, 105, 115])
         self.assertEqual(rendern.contact_frames(3, 12), [0, 1, 2])
 
+    def test_contact_sheet_shows_every_scene_start_and_fills_up_evenly(self):
+        scenes = [{"name": "Intro", "start": 0}, {"name": "Produkt", "start": 4.5}, {"name": "Ende", "start": 7.99}]
+        marked = rendern.scene_frames(scenes, 30, 240)
+        self.assertEqual(marked, {9: 1, 144: 2, 239: 3})
+        frames = rendern.contact_frames(240, 12, scene_frames=marked)
+        self.assertEqual(len(frames), 12)
+        self.assertEqual(frames, sorted(set(frames)))
+        self.assertTrue({9, 144, 239} <= set(frames))
+        self.assertEqual(rendern.contact_frames(240, 2, scene_frames=marked), [9, 239])
+        self.assertEqual(rendern.contact_frames(120, 12, scene_frames={500: 1, -3: 2}),
+                         rendern.contact_frames(120, 12))
+
+    def test_contact_sheet_covers_the_whole_video_when_there_are_more_scenes_than_places(self):
+        marked = rendern.scene_frames([{"start": number * 3} for number in range(20)], 30, 1800)
+        frames = rendern.contact_frames(1800, 12, scene_frames=marked)
+        self.assertEqual(len(frames), 12)
+        self.assertTrue(set(frames) <= set(marked))
+        self.assertLess(frames[0], 150)
+        self.assertGreater(frames[-1], 1650)
+
     def test_encoding_uses_the_chosen_frame_rate_and_a_widely_playable_format(self):
         command = rendern.encode_command("ffmpeg", Path("bilder"), 30, "libx264", Path("aus.mp4"))
         self.assertEqual(command[command.index("-framerate") + 1], "30")

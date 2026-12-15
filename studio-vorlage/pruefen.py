@@ -19,6 +19,8 @@ endet das Skript mit Code 1.
 """
 
 import argparse
+import json
+import math
 import re
 import shutil
 import subprocess
@@ -31,9 +33,19 @@ TITLE_SAFE = 0.80  # wichtiger Text gehört in die inneren 80 % des Bildes
 MIN_TEXT_HEIGHT = 0.022  # Schriftgröße im Verhältnis zur Bildhöhe (ca. 24 px bei 1080)
 BLANK_STDDEV = 1.0
 PIXEL_NOISE = 24  # von 255; kleinere Abweichungen sind Rauschen des Browsers an Kanten
+# So viele Bildpunkte dürfen stärker abweichen, je Punkt aus Breite plus Höhe: Kantenglättung nach einer Bewegung.
+# Kanten wachsen mit der Seitenlänge, nicht mit der Fläche – so bleiben kleine Reste auch in großen Formaten sichtbar.
+NOISE_PER_SIDE = 0.07
 SOLID_OPACITY = 0.6  # ab hier gilt ein Text als voll sichtbar
 BLACK_SECONDS = 0.5
 FREEZE_SECONDS = 4.0
+SILENCE_SECONDS = 2.5
+SILENCE_LEVEL = "-50dB"
+CUT_SCORE = 0.4  # ab diesem Wert von FFmpeg gilt der Wechsel zwischen zwei Bildern als harter Sprung
+CUT_TOLERANCE = 0.25  # so nah an einem Szenenbeginn ist ein harter Wechsel gewollt
+SCENE_SUFFIX = ".szenen.json"  # schreibt tools/rendern.py neben das Video
+MAX_SCENE_BYTES = 200_000
+MAX_SCENES = 60
 LOUDNESS_TARGET, LOUDNESS_TOLERANCE = -16.0, 3.0
 ERROR, NOTE = "FEHLER", "HINWEIS"
 
@@ -60,6 +72,9 @@ CSS_RULES = (
      "CSS-Übergang (transition) gefunden. Fix: Werte in seek(t) selbst berechnen; Übergänge laufen in Echtzeit."),
     (r"(?<![\w-])animation(-name|-duration)?\s*:(?!\s*none)|@keyframes\b", NOTE,
      "CSS-Animation gefunden. Fix: nur verwenden, wenn seek(t) sie pausiert und über animation-delay steuert."),
+    (r"background-clip\s*:\s*text", NOTE,
+     "Farbverlauf in der Schrift gefunden. Fix: nur lassen, wenn Auftrag oder Stil ihn verlangen "
+     "(siehe tools/BEWEGUNG.md, Abschnitt 5)."),
 )
 STYLE_BLOCKS = re.compile(r"<style\b[^>]*>(.*?)</style>|\bstyle\s*=\s*\"([^\"]*)\"|\bstyle\s*=\s*'([^']*)'",
                           re.DOTALL | re.IGNORECASE)
@@ -241,7 +256,11 @@ def is_blank(image_bytes):
 
 
 def images_differ(first_bytes, second_bytes):
-    """Sichtbarer Unterschied zwischen zwei Bildschirmfotos? Rauschen von wenigen Helligkeitsstufen zählt nicht."""
+    """Sichtbarer Unterschied zwischen zwei Bildschirmfotos?
+
+    Rauschen von wenigen Helligkeitsstufen zählt nicht, ebenso wenig einzelne Kantenpunkte: Der Browser glättet
+    Schrift und Schatten je nach vorigem Bild minimal anders.
+    """
     if first_bytes == second_bytes:
         return False
     import io
@@ -251,7 +270,10 @@ def images_differ(first_bytes, second_bytes):
     second = Image.open(io.BytesIO(second_bytes)).convert("RGB")
     if first.size != second.size:
         return True
-    return max(high for _, high in ImageChops.difference(first, second).getextrema()) > PIXEL_NOISE
+    red, green, blue = ImageChops.difference(first, second).split()
+    strongest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    changed = sum(strongest.histogram()[PIXEL_NOISE + 1:])
+    return changed > NOISE_PER_SIDE * (first.width + first.height)
 
 
 def sample_moments(duration, count):
@@ -323,6 +345,34 @@ def parse_loudness(log):
     return float(match.group(1)) if match else None
 
 
+def parse_cuts(log):
+    """Zeitpunkte harter Bildwechsel aus der Ausgabe von select/showinfo."""
+    return [float(value) for value in re.findall(r"Parsed_showinfo[^\n]*pts_time:\s*(-?[\d.]+)", log)]
+
+
+def scene_starts(video):
+    """Szenenbeginne aus der Datei neben dem Video. Fehlt sie oder ist sie unlesbar, gibt es keine."""
+    video = Path(video)
+    side = video.with_name(video.stem + SCENE_SUFFIX)
+    try:
+        if side.stat().st_size > MAX_SCENE_BYTES:
+            return []
+        data = json.loads(side.read_text(encoding="utf-8"))
+        starts = [float(scene["start"]) for scene in data["szenen"][:MAX_SCENES]]
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        return []
+    return starts if all(math.isfinite(start) for start in starts) else []
+
+
+def check_cuts(cuts, starts, report):
+    """Harte Bildwechsel mitten in einer Szene sind meist ein Versehen; am Szenenbeginn sind sie gewollt."""
+    unplanned = [cut for cut in cuts if all(abs(cut - start) > CUT_TOLERANCE for start in starts)]
+    if unplanned:
+        report.add(NOTE, "Harter Bildsprung bei {} s, nicht an einem Szenenbeginn. Fix: prüfen, ob dort ein "
+                         "Übergang fehlt oder etwas ohne Bewegung auftaucht.".format(
+                             ", ".join("{:.1f}".format(cut) for cut in unplanned[:6])))
+
+
 def check_video_log(log, report):
     for start, duration in parse_ranges(log, "black_start", "black_duration"):
         report.add(NOTE, "Schwarzes Bild bei {:.1f} s ({:.1f} s lang). Fix: prüfen, ob das gewollt ist.".format(
@@ -331,6 +381,10 @@ def check_video_log(log, report):
         report.add(NOTE, "Standbild ab {:.1f} s ({:.1f} s lang). Fix: prüfen, ob dort Bewegung fehlt.".format(
             start, duration))
     loudness = parse_loudness(log)
+    if loudness is not None:
+        for start, duration in parse_ranges(log, "silence_start", "silence_duration"):
+            report.add(NOTE, "Stille ab {:.1f} s ({:.1f} s lang). Fix: prüfen, ob dort Stimme oder Musik "
+                             "fehlt.".format(start, duration))
     if loudness is not None and abs(loudness - LOUDNESS_TARGET) > LOUDNESS_TOLERANCE:
         report.add(NOTE, "Lautstärke {:.1f} LUFS, üblich sind etwa {:.0f}. Fix: den Ton mit "
                          "tools/sprecher.py mischen angleichen.".format(loudness, LOUDNESS_TARGET))
@@ -345,8 +399,10 @@ def command_video(args):
         return report.finish("Videoprüfung")
     base = [ffmpeg, "-nostdin", "-hide_banner", "-i", str(args.datei)]
     picture = "blackdetect=d={}:pix_th=0.02,freezedetect=n=0.001:d={}".format(BLACK_SECONDS, FREEZE_SECONDS)
+    cuts = "select='gt(scene,{})',showinfo".format(CUT_SCORE)
+    sound = "silencedetect=n={}:d={},ebur128".format(SILENCE_LEVEL, SILENCE_SECONDS)
     log = ""
-    for extra in (["-vf", picture, "-an"], ["-vn", "-af", "ebur128"]):
+    for extra in (["-vf", picture, "-an"], ["-vf", cuts, "-an"], ["-vn", "-af", sound]):
         result = subprocess.run(base + extra + ["-f", "null", "-"], stdin=subprocess.DEVNULL,
                                 capture_output=True)
         log += result.stderr.decode("utf-8", "replace")
@@ -355,6 +411,7 @@ def command_video(args):
     elif "yuv420p" not in log or "h264" not in log:
         report.add(NOTE, "Das Video ist nicht H.264 mit yuv420p. Fix: so exportieren, sonst spielt es nicht überall.")
     loudness = check_video_log(log, report)
+    check_cuts(parse_cuts(log), scene_starts(args.datei), report)
     print("Ton: {}".format("{:.1f} LUFS".format(loudness) if loudness is not None else "keiner"))
     return report.finish("Videoprüfung")
 

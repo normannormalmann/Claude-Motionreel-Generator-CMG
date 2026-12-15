@@ -395,6 +395,39 @@ class ImageCompareTests(unittest.TestCase):
         self.assertTrue(pruefen.images_differ(base, self.png((200, 120, 120))))
         self.assertTrue(pruefen.images_differ(base, self.png((120, 120, 120), size=(41, 30))))
 
+    def test_a_few_smoothed_edge_pixels_are_not_a_difference_but_a_small_element_is(self):
+        from PIL import Image
+
+        def picture(box):
+            image = Image.new("RGB", (960, 540), (120, 120, 120))
+            image.paste((200, 200, 200), box)
+            buffer = io.BytesIO()
+            image.save(buffer, "PNG")
+            return buffer.getvalue()
+
+        base = picture((0, 0, 0, 0))
+        self.assertFalse(pruefen.images_differ(base, picture((100, 100, 135, 101))))  # 35 Kantenpunkte
+        self.assertTrue(pruefen.images_differ(base, picture((100, 100, 112, 112))))  # Element mit 12 × 12 Punkten
+
+    def test_a_small_leftover_is_still_found_in_full_resolution(self):
+        from PIL import Image
+
+        def picture(box):
+            image = Image.new("RGB", (1920, 1080), (120, 120, 120))
+            image.paste((200, 200, 200), box)
+            buffer = io.BytesIO()
+            image.save(buffer, "PNG")
+            return buffer.getvalue()
+
+        self.assertTrue(pruefen.images_differ(picture((0, 0, 0, 0)), picture((500, 500, 516, 516))))
+
+    def test_gradient_text_is_noted_as_a_habit_not_an_error(self):
+        report = pruefen.Report()
+        pruefen.check_code("<style>h1{background-clip: text}</style><script>window.seek = (t) => {};</script>",
+                           "a.html", report)
+        self.assertEqual(report.errors, [])
+        self.assertIn("Farbverlauf in der Schrift", report.lines[0])
+
 
 class BrowserCheckTests(unittest.TestCase):
     def run_check(self, html):
@@ -436,6 +469,59 @@ class VideoCheckTests(unittest.TestCase):
         report = pruefen.Report()
         self.assertIsNone(pruefen.check_video_log("Stream #0:0: Video: h264, yuv420p", report))
         self.assertEqual(report.lines, [])
+
+    def test_silence_is_reported_only_when_the_video_has_sound(self):
+        silence = "[silencedetect @ 0x4] silence_start: 4.2\n[silencedetect @ 0x4] silence_end: 8 | silence_duration: 3.8\n"
+        report = pruefen.Report()
+        pruefen.check_video_log(self.LOG + silence, report)
+        self.assertTrue(any("Stille ab 4.2 s (3.8 s lang)" in line for line in report.lines))
+        report = pruefen.Report()
+        pruefen.check_video_log(silence, report)
+        self.assertEqual(report.lines, [])
+
+    def test_hard_cuts_are_reported_unless_a_scene_starts_there(self):
+        log = ("[Parsed_showinfo_1 @ 0x5] n:   0 pts:  51200 pts_time:4 duration: 512\n"
+               "[Parsed_showinfo_1 @ 0x5] n:   1 pts:  83200 pts_time:6.5 duration: 512\n")
+        self.assertEqual(pruefen.parse_cuts(log), [4.0, 6.5])
+        report = pruefen.Report()
+        pruefen.check_cuts([4.0, 6.5], [0.0, 4.1], report)
+        self.assertEqual(len(report.lines), 1)
+        self.assertIn("Harter Bildsprung bei 6.5 s", report.lines[0])
+        report = pruefen.Report()
+        pruefen.check_cuts([4.0], [0.0, 4.1], report)
+        self.assertEqual(report.lines, [])
+
+    def test_scene_starts_come_from_the_file_next_to_the_video_and_survive_garbage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder) / "film_vorschau.mp4"
+            self.assertEqual(pruefen.scene_starts(video), [])
+            side = Path(folder) / "film_vorschau.szenen.json"
+            side.write_text(json.dumps({"dauer": 8, "szenen": [{"name": "A", "start": 0}, {"name": "B", "start": 4}]}),
+                            encoding="utf-8")
+            self.assertEqual(pruefen.scene_starts(video), [0.0, 4.0])
+            for garbage in ("kein json", "[1, 2]", '{"szenen": [{"name": "A"}]}', '{"szenen": [{"start": "x"}]}',
+                            '{"szenen": [{"start": NaN}]}', '{"szenen": [{"start": 1' + "0" * 400 + '}]}',
+                            "[" * 100000 + "]" * 100000, '{"szenen": [{"start": 1}], "x": "' + "y" * 300000 + '"}'):
+                side.write_text(garbage, encoding="utf-8")
+                self.assertEqual(pruefen.scene_starts(video), [])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg nicht installiert")
+    def test_real_cut_and_silence_are_found_in_a_video(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder) / "schnitt.mp4"
+            sprecher.run_ffmpeg(["-f", "lavfi", "-i", "color=c=white:size=160x90:rate=10:duration=2", "-f", "lavfi", "-i",
+                                 "testsrc=size=160x90:rate=10:duration=4", "-f", "lavfi", "-i",
+                                 "sine=frequency=440:duration=2", "-filter_complex",
+                                 "[0:v][1:v]concat=n=2:v=1:a=0[v];[2:a]apad=whole_dur=6[a]", "-map", "[v]", "-map", "[a]",
+                                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(video)])
+            code, output = run(pruefen, ["video", str(video)])
+            self.assertEqual(code, 0, output)
+            self.assertIn("Harter Bildsprung bei 2.0 s", output)
+            self.assertIn("Stille ab", output)
+            (Path(folder) / "schnitt.szenen.json").write_text(
+                json.dumps({"dauer": 6, "szenen": [{"name": "A", "start": 0}, {"name": "B", "start": 2}]}), encoding="utf-8")
+            code, output = run(pruefen, ["video", str(video)])
+            self.assertNotIn("Harter Bildsprung", output)
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg nicht installiert")
     def test_real_video_is_measured(self):
