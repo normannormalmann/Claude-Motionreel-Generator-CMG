@@ -47,6 +47,33 @@ Kein Plan nötig bei kurzen Videos ohne Sprecher, bei Änderungen an einem beste
 - **Sichere Zone.** Alles Wichtige in den inneren 90 % des Bildes, Text und Untertitel in den inneren 80 %.
 - **Schrift.** Höchstens zwei Schriftfamilien. Schriften lokal einbinden (Datei in `assets` oder Systemschrift), nie aus dem Internet laden.
 
+### Bewegungsbaukasten
+
+Rechne Bewegungen mit `tools/bewegung.js`, statt Kurven und Übergänge selbst zu schreiben. Einbinden in der HTML-Datei (sie liegt in `projekte/<Gespräch>/`): `<script src="../../tools/bewegung.js"></script>`. Danach steht `BEWEGUNG` bereit. Alle Funktionen rechnen nur aus `t`, also genau richtig für `seek(t)`.
+
+```js
+const B = BEWEGUNG;
+window.seek = (t) => {
+  titel.style.opacity = B.wert(t, 0.4, 0.6, 0, 1, 'auftritt');        // Zeit, Start, Dauer, von, nach, Kurve
+  titel.style.transform = `translateY(${B.spur([[0.4, 40], [1.0, 0, 'auftritt'], [5.0, 0], [5.4, -30, 'abgang']], t)}px)`;
+  punkte.forEach((punkt, i) => {                                       // versetzte Einsätze
+    punkt.style.opacity = B.fortschritt(t, B.staffel(1.2, i, 0.06), 0.5, 'auftritt');
+  });
+};
+```
+
+- **Kurven nach Rolle:** `'auftritt'` (bremst weich ab), `'abgang'` (beschleunigt), `'weich'` (Kamerafahrt, Farbwechsel), `'ueberschwung'` (nur Position und Größe), `'linear'`. Außerdem vier Zahlen wie in `cubic-bezier` und Namen wie `'power2.out'`, `'back.out'`, `'expo.inOut'`.
+- `B.wert(t, start, dauer, von, nach, kurve)` – eine Bewegung. Vor dem Start gilt `von`, nach dem Ende `nach`.
+- `B.spur([[zeit, wert, kurve], …], t)` – mehrere Stationen eines Werts hintereinander. Die Kurve gilt für den Weg zu diesem Punkt.
+- `B.fortschritt(t, start, dauer, kurve)` – Anteil 0–1, wenn du selbst weiterrechnest.
+- `B.staffel(start, index, abstand)` – Startzeit bei versetzten Einsätzen.
+- `B.stoss(t - ereignis, anstieg, abfall)` – kurzer Ausschlag nach einem Ereignis, danach wieder 0.
+- `B.feder(t - start)` – Feder von 0 nach 1, nur für Position und Größe.
+- `B.stufen(t, 12)` – Zeit in ganzen Schritten für ruckelnde Stile.
+- `B.zufall(7)` – Zufallszahlen mit festem Startwert: `const z = B.zufall(7); z();`. Einmal beim Aufbau der Seite ziehen, nicht in `seek`.
+
+Zeiten aus der Sprecherstimme bleiben führend: `B.wert(t, sprechzeit('a3', 'Wort') - 0.1, 0.5, 0, 1, 'auftritt')`.
+
 ## Stil
 
 Steht im Auftrag eine Zeile „Stil: <Name> – <Beschreibung>“, hat die Person diesen Stil in der Stil-Auswahl des Studios gewählt.

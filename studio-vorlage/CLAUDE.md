@@ -13,6 +13,7 @@
 - `tools/STUDIO-REGELN.md` beschreibt den Ablauf für neue Videos, die Regeln für Bewegung und Erklärvideos. Lies sie vor jedem neuen Video.
 - `tools/pruefen.py` prüft Animation und Video auf typische Fehler.
 - `tools/rendern.py` rendert eine Animation zu MP4 samt Kontaktübersicht. Rendere immer damit, schreibe kein eigenes Render-Skript.
+- `tools/bewegung.js` liefert Kurven und Übergänge als Funktionen der Zeit. Nutze sie, statt eigene zu schreiben.
 - `tools/sprecher.py` erzeugt Sprecherstimme, Zeitleiste und Untertitel für Erklärvideos.
 
 ## Technischer Aufbau
