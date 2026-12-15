@@ -58,13 +58,14 @@ jobs:
             studio="$(xdg-user-dir DOCUMENTS)/Claude-Motion-Studio"
           fi
           echo "Studio-Ordner: $studio"
-          for f in CLAUDE.md BEISPIEL-PROMPTS.md tools/selbsttest.py tools/sprecher.py tools/pruefen.py tools/rendern.py tools/szenen.py tools/bewegung.js tools/STUDIO-REGELN.md tools/BEWEGUNG.md exports assets; do
+          for f in CLAUDE.md BEISPIEL-PROMPTS.md tools/selbsttest.py tools/sprecher.py tools/pruefen.py tools/rendern.py tools/szenen.py tools/bewegung.js tools/drei_d.py tools/three.js tools/STUDIO-REGELN.md tools/BEWEGUNG.md tools/DREI-D.md exports assets; do
             test -e "$studio/$f" || { echo "Fehlt: $f"; exit 1; }
           done
           if grep -q '{{' "$studio/CLAUDE.md"; then echo "Platzhalter nicht ersetzt"; exit 1; fi
           if [ -e "$studio/.venv" ]; then echo "Python-Umgebung darf nicht im Studio-Ordner liegen"; exit 1; fi
           grep -n "Python:" "$studio/CLAUDE.md"
           echo "Studio-Ordner vollständig."
+          echo "CMG_STUDIO=$studio" >> "$GITHUB_ENV"
 
       - name: Studio-App und Startsymbole prüfen
         shell: bash
@@ -90,6 +91,8 @@ jobs:
           (cd studio-app && find . -type f -not -path "*/__pycache__/*") | while read -r f; do
             test -f "$data/app/$f" || { echo "Nicht installiert: $f"; exit 1; }
           done
+          # 3D muss auf jedem System ohne Grafikkarte rendern.
+          "$py" "$CMG_STUDIO/tools/drei_d.py" test
           "$py" -m unittest discover -s tests -v
 
       - name: Protokoll hochladen

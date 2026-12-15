@@ -59,14 +59,29 @@ INTERNET_OFF = (
 )
 
 
-def internet_note(internet):
-    """Stand des Internetzugriffs als Vorspann eines Auftrags.
+THREE_D_ON = (
+    "3D ist eingeschaltet: Verlangt der Auftrag räumliche Gegenstände, Tiefe oder Kamerafahrten, darfst du "
+    "eine 3D-Szene mit three.js bauen. Lies vorher tools/DREI-D.md und halte dich daran; three.js liegt als "
+    "tools/three.js bereit. Flache Inhalte bleiben HTML, CSS und SVG."
+)
+THREE_D_OFF = (
+    "3D ist ausgeschaltet: Baue ohne three.js und ohne WebGL. Räumliche Wirkung entsteht mit CSS und SVG. "
+    "Wünscht die Person ausdrücklich echtes 3D, sage ihr, dass sie es unter „Einstellungen“ einschalten kann."
+)
+
+
+def switch_texts(internet, three_d):
+    return (INTERNET_ON if internet is True else INTERNET_OFF) + " " + (THREE_D_ON if three_d is True else THREE_D_OFF)
+
+
+def state_note(internet, three_d=False):
+    """Stand der Schalter (Internet, 3D) als Vorspann eines Auftrags.
 
     Ein fortgesetztes Gespräch hält sich sonst an den Stand, mit dem es begonnen hat – auch wenn die
-    Person den Schalter inzwischen umgelegt hat.
+    Person einen Schalter inzwischen umgelegt hat.
     """
-    return "Hinweis des Motion Studios zum aktuellen Stand, er ersetzt frühere Angaben: " + (
-        INTERNET_ON if internet is True else INTERNET_OFF)
+    return "Hinweis des Motion Studios zum aktuellen Stand, er ersetzt frühere Angaben: " + switch_texts(
+        internet, three_d)
 
 
 def conversation_instructions(folder):
@@ -86,10 +101,10 @@ def answer_language(lang):
     return lang if isinstance(lang, str) and lang in ANSWER_LANGUAGES else DEFAULT_LANGUAGE
 
 
-def system_prompt(folder, lang=DEFAULT_LANGUAGE, internet=False):
+def system_prompt(folder, lang=DEFAULT_LANGUAGE, internet=False, three_d=False):
     extra = conversation_instructions(folder)
     prompt = APP_SYSTEM_PROMPT.format(language=ANSWER_LANGUAGES[answer_language(lang)])
-    prompt += " " + (INTERNET_ON if internet is True else INTERNET_OFF)
+    prompt += " " + switch_texts(internet, three_d)
     return prompt + ("\n\n" + extra if extra else "")
 
 
@@ -225,11 +240,11 @@ class ClaudeEngine:
     def command(self):
         return ps.claude_command()
 
-    def chat_args(self, model, session_id, folder=None, lang=DEFAULT_LANGUAGE, internet=False):
+    def chat_args(self, model, session_id, folder=None, lang=DEFAULT_LANGUAGE, internet=False, three_d=False):
         args = [
             "-p", "--output-format", "stream-json", "--verbose",
             "--model", model, "--permission-mode", "acceptEdits",
-            "--append-system-prompt", system_prompt(folder, lang, internet),
+            "--append-system-prompt", system_prompt(folder, lang, internet, three_d),
         ]
         if session_id:
             args += ["--resume", session_id]
@@ -277,7 +292,7 @@ class CodexEngine:
     def command(self):
         return ps.codex_command()
 
-    def chat_args(self, model, session_id, folder=None, lang=DEFAULT_LANGUAGE, internet=False):
+    def chat_args(self, model, session_id, folder=None, lang=DEFAULT_LANGUAGE, internet=False, three_d=False):
         # Volle Benutzerrechte wie bei Claude (acceptEdits + Bash): Die Codex-Sandbox kann unter Windows
         # nicht zuverlässig rendern. Dafür bekommt Codex wie Claude keine Apps und keine MCP-Server, und die
         # Websuche nur, wenn die Person sie in den Einstellungen einschaltet – fremde Webinhalte sollen
@@ -289,7 +304,7 @@ class CodexEngine:
             "--dangerously-bypass-approvals-and-sandbox", "-m", model,
             "-c", 'web_search="{}"'.format("live" if internet is True else "disabled"), "-c", "features.apps=false", "-c", "mcp_servers={}",
             "-c", 'project_doc_fallback_filenames=["CLAUDE.md"]',
-            "-c", "developer_instructions=" + json.dumps(system_prompt(folder, lang, internet)),
+            "-c", "developer_instructions=" + json.dumps(system_prompt(folder, lang, internet, three_d)),
         ]
         if session_id:
             args.append(session_id)

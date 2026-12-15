@@ -184,6 +184,10 @@ Below the input field, **"Choose a style"** opens an overview of 38 styles, each
 
 By default the AI gets no tools for the internet and is instructed not to fetch anything. Under **"Settings"** you can allow it to open links and search the web, for example to look at a website as a reference. The switch is not a technical barrier: the AI works with a console on your computer. Only open pages you trust: the AI reads foreign content there and works on your computer with your rights.
 
+### 3D
+
+In **“Settings”** you can allow the AI to build real 3D scenes: three-dimensional objects, rotations, camera moves. For this the installer downloads the free library [three.js](https://threejs.org) (MIT licence) in a checked version. No graphics card is needed. 3D videos take longer to render: a 30-second video takes a few minutes, more at full resolution. 3D is off by default.
+
 ### Progress and feedback
 
 While the AI works, a bar above the input field shows where it is: **Plan → Voice → Build → Check → Render**. During rendering you see how many frames are done.
@@ -243,6 +247,7 @@ Your own templates are stored as `presets.json` in the studio folder, so they're
 | **edge-tts** and **google-genai** (Python packages) | Narrator voice for explainer videos (Microsoft or Google) |
 | **Chromium** (via Playwright) | An invisible browser that captures the animation frame by frame |
 | **FFmpeg** | Combines the frames into an MP4 file |
+| **three.js** | Library for 3D scenes (only used when you switch 3D on) |
 | **Node.js** | Helper tool for Claude (optional) |
 | **Git** (Windows only) | Needed by Claude Code on Windows |
 | **Homebrew** (Mac only) | Package manager used to install Python and FFmpeg |

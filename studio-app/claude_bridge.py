@@ -12,7 +12,7 @@ from pathlib import Path
 
 import platform_support as ps
 from conversations import ConversationArchive, new_conversation_id, valid_id
-from engines import RunState, engine_for, internet_note, resolve_model, valid_session_id
+from engines import RunState, engine_for, resolve_model, state_note, valid_session_id
 from progress import RenderProgress
 
 MAX_ITEMS = 600
@@ -80,6 +80,7 @@ class StudioBridge:
         # Zusätzliche Umgebungsvariablen für die KI (z. B. die Einstellungen der Sprecherstimme).
         self.extra_environment = dict
         self.internet_allowed = lambda: False
+        self.three_d_allowed = lambda: False
         self.progress = RenderProgress(data_dir)
 
     # ------------------------------------------------------------ Persistenz
@@ -206,10 +207,11 @@ class StudioBridge:
             for base in (self.exports_dir, self.projects_dir):
                 (base / self.folder).mkdir(parents=True, exist_ok=True)
             internet = self.internet_allowed() is True
+            three_d = self.three_d_allowed() is True
             session = self.sessions.get(engine.key)
-            args = command + engine.chat_args(model, session, self.folder, lang, internet)
+            args = command + engine.chat_args(model, session, self.folder, lang, internet, three_d)
             # Ein fortgesetztes Gespräch erfährt den aktuellen Stand mit dem Auftrag; angezeigt wird nur der Auftrag.
-            sent = internet_note(internet) + "\n\n" + message if session else message
+            sent = state_note(internet, three_d) + "\n\n" + message if session else message
             self._process = subprocess.Popen(
                 args, cwd=str(self.studio_dir), env=dict(ps.tool_environment(), **self.extra_environment(), **self.progress.environment()),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

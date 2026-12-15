@@ -25,7 +25,7 @@ $MinPythonMinor = 9
 $PythonPackages = @('playwright', 'pillow', 'numpy')
 # Für die Sprecherstimme in Erklärvideos (Microsoft bzw. Google). Fehlen sie, läuft das Studio trotzdem.
 $VoicePackages = @('edge-tts', 'google-genai')
-$ToolFiles = @('selbsttest.py', 'sprecher.py', 'pruefen.py', 'rendern.py', 'szenen.py', 'bewegung.js', 'STUDIO-REGELN.md', 'BEWEGUNG.md')
+$ToolFiles = @('selbsttest.py', 'sprecher.py', 'pruefen.py', 'rendern.py', 'szenen.py', 'bewegung.js', 'drei_d.py', 'STUDIO-REGELN.md', 'BEWEGUNG.md', 'DREI-D.md')
 $LogFile = if ($env:CMG_LOG_FILE) { $env:CMG_LOG_FILE } else { Join-Path $env:TEMP 'cmg-install.log' }
 $ScriptDir = $PSScriptRoot
 # Die Python-Umgebung liegt bewusst außerhalb des Studio-Ordners: Dokumente werden oft per
@@ -305,6 +305,12 @@ function Write-StudioFiles {
     # Werkzeuge und Regeln des Studios werden bei jedem Lauf erneuert.
     foreach ($file in $ToolFiles) {
         Get-Template $file (Join-Path $StudioDir "tools\$file")
+    }
+    # three.js für 3D-Videos: ein Zusatz. Scheitert das Laden, funktioniert alles andere trotzdem.
+    try {
+        Invoke-Native $VenvPython @((Join-Path $StudioDir 'tools\drei_d.py'), 'einrichten') 'Der 3D-Baustein (three.js) ließ sich nicht einrichten'
+    } catch {
+        Write-Warn "$($_.Exception.Message). 3D-Videos stehen damit nicht zur Verfügung; alles andere funktioniert."
     }
 
     $claudeMd = Join-Path $StudioDir 'CLAUDE.md'
