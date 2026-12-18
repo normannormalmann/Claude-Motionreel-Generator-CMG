@@ -14,7 +14,9 @@ MEDIA_TYPES = {
     ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".aac": "audio/aac",
     ".ttf": "font/ttf", ".otf": "font/otf", ".woff2": "font/woff2",
 }
-MEDIA_ROOTS = ("exports", "assets")
+MEDIA_ROOTS = ("exports", "assets", "Marken")
+# Arbeitsdateien der KI in einem Markenprojekt (HTML, Ton, Texturen) gehören nicht in die Galerie.
+HIDDEN_SUBFOLDERS = ("quellen",)
 MAX_MEDIA_FILES = 80
 MAX_NAME_LENGTH = 120
 CHUNK_SIZE = 64 * 1024
@@ -86,8 +88,10 @@ def read_scenes(video_path):
     return (duration, scenes) if scenes else None
 
 
-def list_media(studio_dir, root, subdir=None, top_level_only=False):
-    """Neueste Mediendateien in root – oder nur in dessen Unterordner subdir (z. B. eines Gesprächs)."""
+def list_media(studio_dir, root, subdir=None, top_level_only=False, hidden=()):
+    """Neueste Mediendateien in root – oder nur in dessen Unterordner subdir (z. B. eines Gesprächs).
+
+    hidden: Unterordner, die nicht erscheinen (z. B. die Arbeitsdateien eines Markenprojekts)."""
     base = Path(studio_dir) / root
     url_prefix = root
     if subdir:
@@ -96,7 +100,8 @@ def list_media(studio_dir, root, subdir=None, top_level_only=False):
     if not base.is_dir():
         return []
     candidates = base.glob("*") if top_level_only else base.rglob("*")
-    files = [p for p in candidates if p.is_file() and p.suffix.lower() in MEDIA_TYPES]
+    files = [p for p in candidates if p.is_file() and p.suffix.lower() in MEDIA_TYPES
+             and p.relative_to(base).parts[0] not in hidden]
     files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     result = []
     for path in files[:MAX_MEDIA_FILES]:

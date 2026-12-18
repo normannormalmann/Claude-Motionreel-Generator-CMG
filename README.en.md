@@ -190,6 +190,19 @@ The AI draws characters by fixed rules: adult proportions, hands with fingers, l
 
 By default the AI gets no tools for the internet and is instructed not to fetch anything. Under **"Settings"** you can allow it to open links and search the web, for example to look at a website as a reference. The switch is not a technical barrier: the AI works with a console on your computer. Only open pages you trust: the AI reads foreign content there and works on your computer with your rights.
 
+### Brands and projects
+
+If you work for several companies or clients, create a brand for each one at the top under **“Brand”** with **“New brand …”**. Each brand has its own folder in the studio folder:
+
+```
+Marken/Cosona/
+  Dateien/               logos, pictures, music and the brand profile
+  Investment-Reel/       the finished videos of this project
+    quellen/             the AI’s working files
+```
+
+“Your files”, the conversation list and the brand profile always show only what belongs to the chosen brand. Above the input field you give the **project** a name. An existing name continues that project; without a name the studio picks one with the date. Under **“General”** everything stays as before in `assets`, `exports` and `projekte`.
+
 ### Brand profile
 
 To make every video match your brand, the AI can create a brand profile: a few colours with fixed roles (background, surface, text, accent). Ask it, for example: “Create a brand profile from my logo in assets.” It measures the colours, suggests the roles and checks that text stays readable. The profile is stored as `assets/marke.json` in the studio folder and then applies to all new videos. With internet access switched on, the AI can also read the colours from a web page.

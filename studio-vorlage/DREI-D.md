@@ -6,7 +6,7 @@ Gilt nur, wenn das Studio im Auftrag oder im Hinweis zum Stand schreibt, dass 3D
 
 ## Einbinden
 
-Die HTML-Datei liegt in `projekte/<Gespräch>/`:
+Mit dem Weg zu `tools/`, den das Studio nennt – aus `projekte/<Gespräch>/` so:
 
 ```html
 <script src="../../tools/bewegung.js"></script>

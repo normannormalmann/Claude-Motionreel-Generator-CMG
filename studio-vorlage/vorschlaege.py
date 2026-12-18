@@ -24,6 +24,7 @@ from pathlib import Path
 MIN_PROPOSALS, MAX_PROPOSALS = 2, 6
 OUT_FOLDER = "vorschlaege"
 EXPORTS_FOLDER = "exports"
+BRANDS_FOLDER = "Marken"
 PAGE_NAME = re.compile(r"vorschlag_([1-6])\.html", re.IGNORECASE)
 SET_NAME = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
 PICTURE_NAME = "vorschlag_{}.png"
@@ -64,9 +65,13 @@ def numbered_pages(pages):
 
 
 def check_request(out, width, height, moment):
-    if out.name != OUT_FOLDER or out.parent.parent.name != EXPORTS_FOLDER:
-        raise ProposalError("--out muss der Ordner exports/<Gespräch>/vorschlaege sein – nur dort zeigt das Studio "
-                            "die Bilder zur Auswahl.")
+    parents = [parent.name for parent in out.parents]
+    in_results = len(parents) > 2 and (parents[1] == EXPORTS_FOLDER or (
+        parents[2] == BRANDS_FOLDER and parents[0] != "Dateien"))
+    if out.name != OUT_FOLDER or not in_results:
+        raise ProposalError("--out muss der Ordner vorschlaege im Ergebnisordner des Gesprächs sein, z. B. "
+                            "exports/<Gespräch>/vorschlaege oder Marken/<Marke>/<Projekt>/vorschlaege – nur dort "
+                            "zeigt das Studio die Bilder zur Auswahl.")
     for name, value in (("Breite", width), ("Höhe", height)):
         if not MIN_SIDE <= value <= MAX_SIDE:
             raise ProposalError("{} muss zwischen {} und {} liegen (ist {}).".format(name, MIN_SIDE, MAX_SIDE, value))
@@ -186,7 +191,7 @@ def build_parser():
     commands = parser.add_subparsers(dest="befehl", required=True)
     pictures = commands.add_parser("bilder", help="ein Standbild pro Vorschlagsseite aufnehmen")
     pictures.add_argument("seiten", nargs="+", help="2 bis 6 Dateien vorschlag_<Nummer>.html")
-    pictures.add_argument("--out", required=True, help="Ordner exports/<Gespräch>/vorschlaege")
+    pictures.add_argument("--out", required=True, help="Ordner vorschlaege im Ergebnisordner des Gesprächs")
     pictures.add_argument("--zeit", type=float, default=0.0, help="Zeitpunkt in Sekunden, der aufgenommen wird")
     pictures.add_argument("--breite", type=int, default=DEFAULT_WIDTH)
     pictures.add_argument("--hoehe", type=int, default=DEFAULT_HEIGHT)

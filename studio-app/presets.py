@@ -20,11 +20,13 @@ MAX_NAME = 80
 MAX_TEXT = 8000
 MAX_FONTS = 120
 MAX_NOTES = 1000
+MAX_LOGO = 200  # Marken/<40 Zeichen>/Dateien/ plus ein langer Dateiname
 MAX_COLORS = 6
 MAX_DURATION_SECONDS = 600
 FORMATS = ("16:9", "9:16", "1:1", "4:5")
 COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
-LOGO_PATTERN = re.compile(r"^assets/[^\\:*?\"<>|\x00-\x1f]+\.(png|jpe?g|gif|webp)$", re.IGNORECASE)
+# Logos aus „Eigene Dateien“: assets/… oder Marken/<Marke>/Dateien/…
+LOGO_PATTERN = re.compile(r"^(assets|Marken/[\w -]+/Dateien)/[^\\:*?\"<>|\x00-\x1f]+\.(png|jpe?g|gif|webp)$", re.IGNORECASE)
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 
 SHOWREEL_TEXT = (
@@ -137,9 +139,9 @@ def _clean_brand(raw):
         raise PresetError("Die Länge muss eine Zahl in Sekunden sein.")
     if not 0 <= duration <= MAX_DURATION_SECONDS:
         raise PresetError("Die Länge darf höchstens {} Sekunden betragen.".format(MAX_DURATION_SECONDS))
-    logo = _clean_text(raw.get("logo"), MAX_FONTS, "Das Logo", single_line=True)
+    logo = _clean_text(raw.get("logo"), MAX_LOGO, "Das Logo", single_line=True)
     if logo and (".." in logo or not LOGO_PATTERN.match(logo)):
-        raise PresetError("Das Logo muss eine Bilddatei im Ordner assets sein.")
+        raise PresetError("Das Logo muss eine Bilddatei aus „Eigene Dateien“ sein.")
     brand = {
         "format": brand_format,
         "duration": duration,

@@ -75,11 +75,13 @@ class ProposalTests(unittest.TestCase):
             self.assertEqual(code, 1, names)
             self.assertIn("vorschlag_<Nummer>.html", output)
 
-    def test_output_folder_must_be_vorschlaege_inside_exports(self):
-        for out in (self.folder / "exports" / "gespraech" / "bilder", self.folder / "projekte" / "g" / "vorschlaege"):
+    def test_output_folder_must_be_vorschlaege_inside_the_results(self):
+        for out in (self.folder / "exports" / "gespraech" / "bilder", self.folder / "projekte" / "g" / "vorschlaege",
+                    self.folder / "Marken" / "B" / "P" / "quellen" / "vorschlaege",
+                    self.folder / "Marken" / "B" / "Dateien" / "vorschlaege"):
             code, output = self.run_tool("bilder", *self.pages("#ff0000", "#0000ff"), "--out", out)
             self.assertEqual(code, 1)
-            self.assertIn("exports/<Gespräch>/vorschlaege", output)
+            self.assertIn("Marken/<Marke>/<Projekt>/vorschlaege", output)
 
     def test_size_must_be_sensible(self):
         code, output = self.run_tool("bilder", *self.pages("#ff0000", "#0000ff"), "--out", self.out, "--breite", "7")
@@ -116,6 +118,13 @@ class ProposalTests(unittest.TestCase):
         self.assertEqual(code, 0, output)
         with Image.open(self.sets()[0] / "vorschlag_1.png") as picture:
             self.assertNotEqual(picture.convert("RGB").getpixel((480, 270)), (255, 0, 0))
+
+    @unittest.skipUnless(has_playwright(), "Playwright nicht installiert")
+    def test_brand_projects_get_proposals_too(self):
+        self.out = self.folder / "Marken" / "Kunde B" / "Sommer Reel" / "vorschlaege"
+        code, output = self.run_tool("bilder", *self.pages("#ff0000", "#0000ff"), "--out", self.out)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(len(self.sets()), 1)
 
     @unittest.skipUnless(has_playwright(), "Playwright nicht installiert")
     def test_failed_run_keeps_the_previous_set(self):

@@ -10,7 +10,7 @@ import zlib
 from pathlib import Path
 
 SESSION_ID = "test-session-1"
-FOLDER_HINT = re.compile(r"exports/([\w-]+)/")
+FOLDER_HINT = re.compile(r"Kontaktübersichten nur in ([^\n]+?)/ und alle")
 
 
 def tiny_png(red, green, blue):
@@ -40,7 +40,8 @@ def main():
     resumed = "--resume" in args
     # Wie das echte Claude: Ergebnisse in den Gesprächsordner, den das Studio vorgibt.
     match = FOLDER_HINT.search(" ".join(args))
-    folder = match.group(1) if match else "ohne-ordner"
+    results = match.group(1) if match else "exports/ohne-ordner"
+    folder = results.rsplit("/", 1)[-1]
     emit({"type": "system", "subtype": "init", "session_id": SESSION_ID})
     if "langsam" in message:
         time.sleep(30)
@@ -48,7 +49,7 @@ def main():
         # Zeigt, was das Studio der KI an Einstellungen mitgibt (vom Schlüssel nur die Länge).
         emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "dienst={} schluessel={} sprache={}".format(
             os.environ.get("CMG_TTS_DIENST"), len(os.environ.get("GEMINI_API_KEY", "")),
-            os.environ.get("CMG_TTS_SPRACHE"))}]}})
+            os.environ.get("CMG_TTS_SPRACHE")) + " dateien=" + os.environ.get("CMG_DATEIEN", "")}]}})
     if "vorspann" in message:
         # Zeigt, was das Studio dem Auftrag voranstellt.
         emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "erste Zeile: " + message.split("\n")[0][:80]}]}})
@@ -85,7 +86,7 @@ def main():
         current = "20261218-110000-cd34" if "ohne bilder" in message else "20261218-101500-ab12"
         older = "20261218-090000-0000"
         for name, count in ((older, 2), (current, 0 if "ohne bilder" in message else 4)):
-            target = Path.cwd() / "exports" / folder / "vorschlaege" / name
+            target = Path.cwd() / results / "vorschlaege" / name
             target.mkdir(parents=True, exist_ok=True)
             for number in range(1, count + 1):
                 (target / "vorschlag_{}.png".format(number)).write_bytes(tiny_png(60 * number, 40, 200 - 40 * number))
@@ -101,9 +102,9 @@ def main():
         return 0
     emit({"type": "assistant", "message": {"content": [
         {"type": "text", "text": "Verstanden: **{}** (resume={})".format(message.strip()[:40], "ja" if resumed else "nein")},
-        {"type": "tool_use", "name": "Write", "input": {"file_path": "exports/{}/fake.mp4".format(folder)}},
+        {"type": "tool_use", "name": "Write", "input": {"file_path": "{}/fake.mp4".format(results)}},
     ]}})
-    exports = Path.cwd() / "exports" / folder
+    exports = Path.cwd() / results
     exports.mkdir(parents=True, exist_ok=True)
     (exports / "fake.mp4").write_bytes(b"\x00" * 2048)
     if "fehler" in message:

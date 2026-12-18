@@ -14,6 +14,8 @@ import platform_support as ps
 from conversations import ConversationArchive, new_conversation_id, valid_id
 from engines import RunState, engine_for, resolve_model, state_note, valid_session_id
 from progress import RenderProgress
+from workspace import (BRANDS_DIR, GENERAL_RESULTS, GENERAL_SOURCES, Workspace, WorkspaceError, clean_name, find_brand,
+                       find_project, is_reserved, list_brands)
 
 MAX_ITEMS = 600
 MAX_STDERR_CHARS = 4000
@@ -40,6 +42,10 @@ def conversation_folder_name(message, existing_dirs, now=None):
 
 
 LOGGER = logging.getLogger("motion-studio")
+
+
+class ProjectNameError(Exception):
+    """Der gewünschte Projektname eignet sich nicht als Ordner."""
 
 
 class BusyError(Exception):
@@ -71,6 +77,7 @@ class StudioBridge:
         self.sessions, self.engine_key, self.folder = self._load_sessions()
         session = self._load_json("session.json", {})
         session = session if isinstance(session, dict) else {}
+        self.brand = self._known_brand(session.get("brand"))
         self.conversation_id = session.get("id") if valid_id(session.get("id")) else None
         self.updated = session.get("updated") if isinstance(session.get("updated"), (int, float)) else 0
         self.archive = ConversationArchive(data_dir)
@@ -102,7 +109,7 @@ class StudioBridge:
             engine_key = "claude" if data.get("session_id") else None
         sessions = {key: value for key, value in sessions.items() if valid_session_id(value)}
         folder = data.get("folder")
-        folder = folder if isinstance(folder, str) and FOLDER_PATTERN.fullmatch(folder) else None
+        folder = folder if isinstance(folder, str) and self._valid_folder(folder) else None
         return sessions, engine_key, folder
 
     def _save_json(self, name, data):
@@ -117,25 +124,44 @@ class StudioBridge:
         self._dropped += excess
         self._save_json("chat.json", self.items)
         self._save_json("session.json", {"sessions": self.sessions, "engine": self.engine_key, "folder": self.folder,
-                                         "id": self.conversation_id, "updated": self.updated})
+                                         "id": self.conversation_id, "updated": self.updated, "brand": self.brand})
 
     def _add(self, item):
         with self._lock:
             self.items.append(item)
             self._lock.notify_all()
 
-    @property
-    def exports_dir(self):
-        return self.studio_dir / "exports"
+    def _known_brand(self, name):
+        """Eine Marke, die es im Studio-Ordner gibt – sonst None („Allgemein“)."""
+        return find_brand(self.studio_dir, name) if isinstance(name, str) else None
 
     @property
-    def projects_dir(self):
-        return self.studio_dir / "projekte"
+    def workspace(self):
+        return Workspace(self.brand, self.folder)
 
     @property
     def folder_path(self):
         """Ordner der Ergebnisse dieses Gesprächs (oder None vor dem ersten Auftrag)."""
-        return self.exports_dir / self.folder if self.folder else None
+        results = self.workspace.results_dir
+        return self.studio_dir / results if results else None
+
+    def _project_folder(self, message, project):
+        """Name des Projektordners: der gewünschte (ein vorhandenes Projekt wird fortgesetzt) oder ein neuer mit Datum."""
+        if project:
+            name = clean_name(project)
+            if name is None:
+                raise ProjectNameError()
+            return find_project(self.studio_dir, self.brand, name) or name
+        bases = ([self.studio_dir / BRANDS_DIR / self.brand] if self.brand else
+                 [self.studio_dir / GENERAL_RESULTS, self.studio_dir / GENERAL_SOURCES])
+        return conversation_folder_name(message, bases)
+
+    @staticmethod
+    def _valid_folder(folder):
+        """Ordnername aus gespeicherten Daten: automatisch vergeben (mit Datum) oder ein Projektname."""
+        if is_reserved(folder):
+            return False
+        return bool(FOLDER_PATTERN.fullmatch(folder)) or clean_name(folder) == folder
 
     # ------------------------------------------------------------ Status
 
@@ -143,7 +169,7 @@ class StudioBridge:
         """Einträge ab der fortlaufenden Position start; sie zählt auch gekürzte Einträge mit."""
         with self._lock:
             return {"items": self.items[max(0, start - self._dropped):], "next": self._dropped + len(self.items),
-                    "busy": self.busy, "epoch": self.epoch}
+                    "busy": self.busy, "epoch": self.epoch, "brand": self.brand, "project": self.folder}
 
     def render_progress(self):
         """Stand des laufenden Renderns für die Oberfläche (None, wenn gerade nichts rendert)."""
@@ -178,7 +204,7 @@ class StudioBridge:
 
     # ------------------------------------------------------------ Aufträge
 
-    def start_chat(self, message, model_choice, lang="de"):
+    def start_chat(self, message, model_choice, lang="de", project=None):
         engine, model = resolve_model(model_choice)
         command = engine.command()
         if not command:
@@ -186,6 +212,7 @@ class StudioBridge:
         with self._lock:
             if self.busy:
                 raise BusyError()
+            folder = self.folder or self._project_folder(message, project)
             self.busy = True
             self.progress.clear()
             if self.items and self.engine_key and self.engine_key != engine.key:
@@ -193,28 +220,29 @@ class StudioBridge:
                                    "Verlauf dieses Gesprächs nicht.".format(engine.label)})
             self.engine_key = engine.key
             if not self.folder:
-                self.folder = conversation_folder_name(message, (self.exports_dir, self.projects_dir))
+                self.folder = folder
                 if self.items:
                     # Gespräch aus einer älteren Version: Bisherige Videos liegen direkt in exports.
                     self.items.append({"kind": "note", "text": "Neue Videos dieses Gesprächs landen ab jetzt im "
-                                       "Ordner exports/{}.".format(self.folder)})
+                                       "Ordner {}.".format(self.workspace.results_dir)})
             self._ensure_conversation_id()
             self.items.append({"kind": "user", "text": message})
             self._lock.notify_all()
 
         session_flags = {} if ps.IS_WINDOWS else {"start_new_session": True}
         try:
-            for base in (self.exports_dir, self.projects_dir):
-                (base / self.folder).mkdir(parents=True, exist_ok=True)
+            place = self.workspace
+            for relative in (place.results_dir, place.sources_dir, place.files_dir):
+                (self.studio_dir / relative).mkdir(parents=True, exist_ok=True)
             internet = self.internet_allowed() is True
             three_d = self.three_d_allowed() is True
             session = self.sessions.get(engine.key)
-            args = command + engine.chat_args(model, session, self.folder, lang, internet, three_d)
+            args = command + engine.chat_args(model, session, place, lang, internet, three_d)
             # Ein fortgesetztes Gespräch erfährt den aktuellen Stand mit dem Auftrag; angezeigt wird nur der Auftrag.
             sent = state_note(internet, three_d) + "\n\n" + message if session else message
             self._process = subprocess.Popen(
                 args, cwd=str(self.studio_dir), env=dict(ps.tool_environment(), **self.extra_environment(), **self.progress.environment(),
-                                           CMG_INTERNET="1" if internet else "0"),
+                                           CMG_INTERNET="1" if internet else "0", CMG_DATEIEN=place.files_dir),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 **ps.hidden_process_flags(), **session_flags
             )
@@ -309,7 +337,24 @@ class StudioBridge:
             if self.busy:
                 raise BusyError()
             self._archive_current()
-            self._load_record({"items": [], "sessions": {}, "engine": None, "folder": None, "id": None, "updated": 0})
+            self._load_record(self._empty_record(self.brand))
+
+    def set_brand(self, name):
+        """Wechselt die Marke (None: „Allgemein“). Das laufende Gespräch wandert ins Archiv, es beginnt ein neues."""
+        with self._lock:
+            if self.busy:
+                raise BusyError()
+            brand = None if name is None else self._known_brand(name)
+            if name is not None and brand is None:
+                raise WorkspaceError("Diese Marke gibt es nicht.")
+            if brand == self.brand and not self.items:
+                return
+            self._archive_current()
+            self._load_record(self._empty_record(brand))
+
+    @staticmethod
+    def _empty_record(brand):
+        return {"items": [], "sessions": {}, "engine": None, "folder": None, "id": None, "updated": 0, "brand": brand}
 
     # ------------------------------------------------------------ Gesprächsarchiv
 
@@ -323,7 +368,8 @@ class StudioBridge:
             return None
         self._ensure_conversation_id()
         return {"id": self.conversation_id, "items": list(self.items), "sessions": dict(self.sessions),
-                "engine": self.engine_key, "folder": self.folder, "updated": self.updated or time.time()}
+                "engine": self.engine_key, "folder": self.folder, "updated": self.updated or time.time(),
+                "brand": self.brand}
 
     def _archive_current(self):
         record = self._current_record()
@@ -336,7 +382,12 @@ class StudioBridge:
         self.items = [item for item in record.get("items") or [] if isinstance(item, dict)]
         self.sessions = {key: value for key, value in sessions.items() if valid_session_id(value)}
         self.engine_key = record.get("engine") if record.get("engine") in ("claude", "codex") else None
-        self.folder = folder if isinstance(folder, str) and FOLDER_PATTERN.fullmatch(folder) else None
+        self.brand = self._known_brand(record.get("brand"))
+        lost_brand = isinstance(record.get("brand"), str) and self.brand is None
+        # Gibt es den Markenordner nicht mehr, bekommt das Gespräch beim nächsten Auftrag einen neuen Ordner –
+        # sonst landete es im gleichnamigen Projekt von „Allgemein“.
+        valid = isinstance(folder, str) and self._valid_folder(folder) and not lost_brand
+        self.folder = folder if valid else None
         self.conversation_id = record.get("id") if valid_id(record.get("id")) else None
         self.updated = record.get("updated") if isinstance(record.get("updated"), (int, float)) else 0
         self._dropped = 0
@@ -347,8 +398,12 @@ class StudioBridge:
     def list_conversations(self, query=""):
         with self._lock:
             current = self._current_record()
+            brand = self.brand
         # Das Durchsuchen der Archivdateien darf laufende Aufträge nicht ausbremsen.
-        return self.archive.search(query, current)
+        # Gespräche einer Marke, deren Ordner es nicht mehr gibt, erscheinen unter „Allgemein“.
+        known = {name.casefold(): name for name in list_brands(self.studio_dir)}
+        return self.archive.search(query, current,
+                                   accept=lambda entry: known.get((entry.get("brand") or "").casefold()) == brand)
 
     def open_conversation(self, conversation_id):
         """Holt ein archiviertes Gespräch zurück; das aktuelle wird vorher archiviert."""

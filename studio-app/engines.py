@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 import platform_support as ps
 from progress import describe_command, file_phase, step_item
+from workspace import Workspace
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 CLAUDE_TOOLS = ("Bash", "PowerShell", "Read", "Write", "Edit", "MultiEdit", "Glob", "Grep", "TodoWrite")
@@ -29,7 +30,7 @@ DEFAULT_LANGUAGE = "de"
 
 APP_SYSTEM_PROMPT = (
     "Du arbeitest im Motion Studio, einer grafischen Oberfläche. Die Person sieht keine Konsole, "
-    "nur deine Textantworten und die Videos im Ordner exports. Antworte auf {language}, kurz und ohne "
+    "nur deine Textantworten und die Videos im Ergebnisordner des Gesprächs. Antworte auf {language}, kurz und ohne "
     "Fachjargon. Brauchst du eine Entscheidung oder Freigabe, stelle die Frage am Ende deiner "
     "Antwort und warte auf die nächste Nachricht. Nenne fertige Videos immer mit ihrem Dateinamen. "
     "Rendere bei neuen Videos und bei Änderungen immer nur eine Vorschau in niedriger Auflösung "
@@ -86,16 +87,11 @@ def state_note(internet, three_d=False):
         internet, three_d)
 
 
-def conversation_instructions(folder):
-    """Hinweis für die KI, wo die Dateien dieses Gesprächs hingehören."""
-    if not folder:
+def conversation_instructions(place):
+    """Hinweis für die KI, wo die Dateien dieses Gesprächs hingehören (place: Workspace oder Projektname)."""
+    if not place:
         return ""
-    return (
-        "Dieses Gespräch hat einen eigenen Ordner. Speichere alle Videos, Vorschaubilder und "
-        "Kontaktübersichten nur in exports/{0}/ und alle Quelldateien wie HTML und Skripte in "
-        "projekte/{0}/. Andere Unterordner gehören zu anderen Gesprächen: Lies oder ändere sie nur, "
-        "wenn die Person ausdrücklich darum bittet."
-    ).format(folder)
+    return (place if isinstance(place, Workspace) else Workspace(None, place)).instructions()
 
 
 def answer_language(lang):

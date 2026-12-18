@@ -28,13 +28,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import media_files as media  # noqa: E402
 from app_settings import AppSettings, AppSettingsError  # noqa: E402
 import platform_support as ps  # noqa: E402
-from claude_bridge import BusyError, EngineMissingError, StudioBridge  # noqa: E402
+from claude_bridge import BusyError, EngineMissingError, ProjectNameError, StudioBridge  # noqa: E402
 from conversations import ConversationNotFoundError  # noqa: E402
 from engines import ENGINES, answer_language  # noqa: E402
 from presets import PresetError, PresetStore  # noqa: E402
 from updates import UpdateChecker, UpdateUnavailableError  # noqa: E402
 from voice_settings import VoiceSettings, VoiceSettingsError  # noqa: E402
 from voice_tools import SampleBusyError, VoiceToolError, VoiceTools, spoken_language  # noqa: E402
+import workspace  # noqa: E402
+from workspace import WorkspaceError  # noqa: E402
 
 IDLE_SHUTDOWN_SECONDS = 180
 UPDATE_SHUTDOWN_DELAY_SECONDS = 1.0
@@ -49,7 +51,7 @@ STATIC_FILES = {
     "app.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
     "presets.js": "text/javascript; charset=utf-8", "i18n.js": "text/javascript; charset=utf-8",
     "progress.js": "text/javascript; charset=utf-8", "feedback.js": "text/javascript; charset=utf-8",
-    "choices.js": "text/javascript; charset=utf-8",
+    "choices.js": "text/javascript; charset=utf-8", "brands.js": "text/javascript; charset=utf-8",
     "settings.js": "text/javascript; charset=utf-8", "timeline.js": "text/javascript; charset=utf-8",
     "styles.js": "text/javascript; charset=utf-8", "styles-data.js": "text/javascript; charset=utf-8", "styles.jpg": "image/jpeg",
     "favicon.png": "image/png", "apple-touch-icon.png": "image/png",
@@ -227,6 +229,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             "/api/update": lambda: self._send_json(self.server.updates.status(force="force" in query)),
             "/api/voice": lambda: self._send_json(self.server.voice.status()),
             "/api/settings": lambda: self._send_json(self.server.settings.status()),
+            "/api/brands": lambda: self._send_json(self._brands()),
             "/api/voice/voices": lambda: self._voice_list((query.get("lang") or [""])[0]),
             "/api/conversations": lambda: self._send_json({
                 "conversations": self.server.bridge.list_conversations((query.get("q") or [""])[0][:200])}),
@@ -261,8 +264,12 @@ class StudioHandler(BaseHTTPRequestHandler):
                                     "erneut starten.".format(error.engine.label))
         except UnknownEngineError:
             return self._send_error(HTTPStatus.BAD_REQUEST, "Unbekannter Dienst.")
-        except (PresetError, VoiceSettingsError, AppSettingsError) as error:
+        except (PresetError, VoiceSettingsError, AppSettingsError, WorkspaceError) as error:
             return self._send_error(HTTPStatus.BAD_REQUEST, str(error))
+        except ProjectNameError:
+            return self._send_error(HTTPStatus.BAD_REQUEST, "Der Projektname eignet sich nicht als Ordner. Erlaubt sind "
+                                    "Buchstaben, Ziffern, Leerzeichen und Bindestriche, höchstens {} Zeichen."
+                                    .format(workspace.MAX_NAME))
         except VoiceToolError as error:
             return self._send_error(HTTPStatus.BAD_GATEWAY, str(error))
         except SampleBusyError:
@@ -287,6 +294,15 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/settings":
             data = self._read_json()
             return self._send_json(self.server.settings.update(data.get("internet"), data.get("drei_d")))
+        if path == "/api/brands/create":
+            if bridge.busy:
+                raise BusyError()
+            bridge.set_brand(workspace.create_brand(self.server.studio_dir, self._read_json().get("name")))
+            return self._send_json(self._brands())
+        if path == "/api/brand":
+            name = self._read_json().get("name")
+            bridge.set_brand(name if isinstance(name, str) else None)
+            return self._send_json(self._brands())
         if path == "/api/voice/sample":
             return self._voice_sample(self._read_json())
         if path == "/api/conversations/open":
@@ -306,7 +322,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             with self.server.job_lock:
                 if self.server.updating:
                     return self._send_error(HTTPStatus.CONFLICT, "Das Studio wird gerade aktualisiert.")
-                bridge.start_chat(message, str(data.get("model", "")), answer_language(data.get("lang")))
+                project = data.get("project") if isinstance(data.get("project"), str) else ""
+                bridge.start_chat(message, str(data.get("model", "")), answer_language(data.get("lang")),
+                                  project.strip() or None)
         elif path == "/api/stop":
             bridge.stop()
         elif path == "/api/reset":
@@ -399,27 +417,36 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self._send_json(bridge.wait_for_items(start, LONG_POLL_SECONDS))
         return self._send_json(bridge.snapshot(start))
 
+    def _brands(self):
+        studio, brand = self.server.studio_dir, self.server.bridge.brand
+        return {"brands": workspace.list_brands(studio), "current": brand,
+                "projects": workspace.list_projects(studio, brand)}
+
     def _list_files(self):
-        """Rechts erscheinen nur die Ergebnisse des aktuellen Gesprächs."""
+        """Rechts erscheinen nur die Ergebnisse des aktuellen Gesprächs und die Dateien seiner Marke."""
         bridge = self.server.bridge
-        folder = bridge.folder
-        if folder:
-            exports = media.list_media(self.server.studio_dir, "exports", folder)
-        elif bridge.items:
+        studio, place = self.server.studio_dir, bridge.workspace
+        if place.results_media:
+            exports = media.list_media(studio, *place.results_media, hidden=media.HIDDEN_SUBFOLDERS)
+        elif bridge.items and not place.brand:
             # Gespräch aus einer älteren Version ohne eigenen Ordner: dessen Videos liegen direkt in exports.
-            exports = media.list_media(self.server.studio_dir, "exports", top_level_only=True)
+            exports = media.list_media(studio, "exports", top_level_only=True)
         else:
             exports = []
-        return self._send_json({"exports": exports, "assets": media.list_media(self.server.studio_dir, "assets"),
-                                "conversation": folder})
+        return self._send_json({"exports": exports, "assets": media.list_media(studio, *place.files_media),
+                                "conversation": bridge.folder, "project": bridge.folder, "brand": place.brand,
+                                "files_dir": place.files_dir})
 
     def _open_folder(self, target):
-        folder = self.server.studio_dir
-        conversation = self.server.bridge.folder_path
+        studio, place = self.server.studio_dir, self.server.bridge.workspace
+        folder = studio
         if target == "conversation":
-            folder = conversation or folder / "exports"
+            folder = self.server.bridge.folder_path or studio / (
+                "{}/{}".format(workspace.BRANDS_DIR, place.brand) if place.brand else "exports")
+        elif target == "assets":
+            folder = studio / place.files_dir
         elif target in media.MEDIA_ROOTS:
-            folder = folder / target
+            folder = studio / target
         folder.mkdir(parents=True, exist_ok=True)
         ps.open_in_file_manager(folder)
 
@@ -430,7 +457,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self._send_error(HTTPStatus.BAD_REQUEST, "Dieser Dateityp wird nicht unterstützt.")
         if length <= 0 or length > MAX_UPLOAD_BYTES:
             return self._send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Die Datei ist zu groß (max. 500 MB).")
-        target_dir = self.server.studio_dir / "assets"
+        target_dir = self.server.studio_dir / self.server.bridge.workspace.files_dir
         target_dir.mkdir(parents=True, exist_ok=True)
         try:
             media.save_upload(self.rfile, length, target_dir / name)
@@ -526,7 +553,7 @@ def main():
         return 0
 
     studio = ps.studio_dir()
-    for folder in media.MEDIA_ROOTS:
+    for folder in ("exports", "assets"):
         (studio / folder).mkdir(parents=True, exist_ok=True)
     server = create_server(studio, data_dir)
     write_private_json(info_file, {"port": server.server_address[1], "key": server.launch_key})

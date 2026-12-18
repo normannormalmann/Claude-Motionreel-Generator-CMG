@@ -65,6 +65,7 @@ def summarize(record, query=""):
         "id": record["id"],
         "title": title,
         "folder": record.get("folder"),
+        "brand": record.get("brand") if isinstance(record.get("brand"), str) else None,
         "engine": record.get("engine"),
         "updated": record.get("updated") or 0,
         "messages": sum(1 for item in items if item.get("kind") == "user"),
@@ -142,8 +143,10 @@ class ConversationArchive:
         entries.sort(key=lambda entry: entry[0], reverse=True)
         return [record for _, record in entries[:MAX_ARCHIVED]]
 
-    def search(self, query, current=None):
-        """Gespräche, neueste zuerst; mit Suchbegriff nur die passenden (Titel und alle Nachrichten)."""
+    def search(self, query, current=None, accept=None):
+        """Gespräche, neueste zuerst; mit Suchbegriff nur die passenden (Titel und alle Nachrichten).
+
+        accept wählt vor dem Kürzen auf MAX_RESULTS aus (z. B. nur die Gespräche einer Marke)."""
         query = _normalize(query or "").lower()
         current_id = current["id"] if current else None
         archived = [record for record in self.records() if record["id"] != current_id]
@@ -151,7 +154,7 @@ class ConversationArchive:
         summaries = []
         for record in records:
             summary = summarize(record, query)
-            if summary:
+            if summary and (accept is None or accept(summary)):
                 summary["current"] = record is current
                 summaries.append(summary)
         summaries.sort(key=lambda s: (not s["current"], -s["updated"]))

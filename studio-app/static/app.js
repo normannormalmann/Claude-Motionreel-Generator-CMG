@@ -41,6 +41,7 @@
   const Progress = window.CMGProgress;
   const Feedback = window.CMGFeedback;
   const Choices = window.CMGChoices;
+  const Brands = window.CMGBrands;
   const { t } = I18N;
   const state = {
     next: 0, busy: false, startedAt: 0, wake: null, videoSignature: '', knownVideos: null,
@@ -250,6 +251,7 @@
     state.next = 0;
     Progress.reset();
     state.knownVideos = null;
+    $('project').value = '';
     Choices.update([]);
     refreshFiles();
     if (state.wake) state.wake();
@@ -268,6 +270,7 @@
           continue;
         }
         state.epoch = data.epoch;
+        Brands.sync(data.brand, data.project);
         data.items.forEach(renderItem);
         state.next = data.next;
         setBusy(data.busy);
@@ -287,7 +290,9 @@
   async function sendMessage(message) {
     if (!message || state.busy) return false;
     try {
-      await postJson('/api/chat', { message, model: $('model').value, lang: I18N.lang });
+      await postJson('/api/chat', {
+        message, model: $('model').value, lang: I18N.lang, project: Brands.projectForNewChat(),
+      });
       state.runEngine = currentEngine();
       setBusy(true);
       if (state.wake) state.wake();
@@ -458,6 +463,7 @@
       if (generation !== state.filesGeneration) return;
       renderVideos(data.exports || []);
       Choices.update(data.exports || []);
+      state.filesDir = data.files_dir || 'assets';
       renderAssets(data.assets || []);
     } catch (error) { /* Nächster Versuch beim nächsten Intervall */ }
   }
@@ -746,11 +752,13 @@
   }
 
   setupControls();
-  window.CMGPresets.init({ api, postJson, toast, prompt: $('prompt'), getAssets: () => state.assets });
+  window.CMGPresets.init({ api, postJson, toast, prompt: $('prompt'), getAssets: () => state.assets,
+    getFilesDir: () => state.filesDir || 'assets' });
   checkLogin(false).then((result) => {
     if (result === 'missing' && currentEngine() !== 'claude') { $('model').value = DEFAULT_MODEL; checkLogin(false); }
   });
   Feedback.init({ prompt: $('prompt'), toast });
+  Brands.init({ api, postJson, toast, onSwitch: reloadConversation, isBusy: () => state.busy });
   Choices.setup({
     mediaUrl,
     isBusy: () => state.busy,

@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 THREAD_ID = "test-thread-1"
-FOLDER_HINT = re.compile(r"exports/([\w-]+)/")
+FOLDER_HINT = re.compile(r"Kontaktübersichten nur in ([^\n]+?)/ und alle")
 REQUIRED_FLAGS = ("--json", "--skip-git-repo-check", "--ignore-user-config",
                   "--dangerously-bypass-approvals-and-sandbox")
 
@@ -36,8 +36,11 @@ def main():
         return 2
 
     message = sys.stdin.read()
-    match = FOLDER_HINT.search(" ".join(args))
-    folder = match.group(1) if match else "ohne-ordner"
+    # Codex bekommt die Anweisungen als JSON-Text (-c developer_instructions="…"), Umlaute also als \u00fc.
+    instructions = [json.loads(arg.split("=", 1)[1]) for arg in args if arg.startswith("developer_instructions=")]
+    match = FOLDER_HINT.search(" ".join(args + instructions))
+    results = match.group(1) if match else "exports/ohne-ordner"
+    folder = results.rsplit("/", 1)[-1]
     resumed = args[1] == "resume"
     model = args[args.index("-m") + 1]
     emit({"type": "thread.started", "thread_id": THREAD_ID})
@@ -52,8 +55,8 @@ def main():
     emit({"type": "item.started", "item": command})
     emit({"type": "item.completed", "item": dict(command, exit_code=0, status="completed")})
     emit({"type": "item.completed", "item": {"id": "item_2", "type": "file_change", "status": "completed",
-          "changes": [{"path": str(Path.cwd() / "exports" / folder / "fake.mp4"), "kind": "add"}]}})
-    exports = Path.cwd() / "exports" / folder
+          "changes": [{"path": str(Path.cwd() / results / "fake.mp4"), "kind": "add"}]}})
+    exports = Path.cwd() / results
     exports.mkdir(parents=True, exist_ok=True)
     (exports / "fake.mp4").write_bytes(b"\x00" * 2048)
     if "fehler" in message:
