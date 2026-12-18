@@ -49,6 +49,7 @@ STATIC_FILES = {
     "app.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
     "presets.js": "text/javascript; charset=utf-8", "i18n.js": "text/javascript; charset=utf-8",
     "progress.js": "text/javascript; charset=utf-8", "feedback.js": "text/javascript; charset=utf-8",
+    "choices.js": "text/javascript; charset=utf-8",
     "settings.js": "text/javascript; charset=utf-8", "timeline.js": "text/javascript; charset=utf-8",
     "styles.js": "text/javascript; charset=utf-8", "styles-data.js": "text/javascript; charset=utf-8", "styles.jpg": "image/jpeg",
     "favicon.png": "image/png", "apple-touch-icon.png": "image/png",

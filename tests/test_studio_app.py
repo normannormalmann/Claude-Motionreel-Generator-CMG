@@ -1003,6 +1003,77 @@ class BrowserTests(ServerTestCase):
             finally:
                 browser.close()
 
+    def test_proposal_is_chosen_with_one_click(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.locator("#prompt").fill("Zeig mir vorschlagsbilder")
+                page.get_by_role("button", name="Senden").click()
+                choose = page.get_by_role("button", name="Vorschlag 2 nehmen")
+                choose.wait_for(timeout=WAIT_SECONDS * 1000)
+                cards = page.locator(".choice-card")
+                self.assertEqual(cards.count(), 4)
+                # Nur der Satz, den die Antwort nennt – nicht der ältere daneben.
+                self.assertIn("20261218-101500-ab12/vorschlag_1.png", cards.first.locator("img").get_attribute("src"))
+                # Die Kennzeichnung ist unsichtbar, und die Vorschläge stehen nicht noch einmal in der Galerie.
+                self.assertNotIn("VORSCHLAEGE", page.locator("#messages").inner_text())
+                self.assertEqual(page.locator("#videos img[src*='vorschlag_']").count(), 0)
+                page.locator(".done-note").wait_for(timeout=WAIT_SECONDS * 1000)
+                choose.click()
+                page.locator(".msg-user").filter(has_text="Ich nehme Vorschlag 2").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator(".choice-actions").count(), 0)
+                # Nach dem Neuladen wartet die alte Auswahl nicht noch einmal.
+                page.locator(".done-note").nth(1).wait_for(timeout=WAIT_SECONDS * 1000)
+                page.reload()
+                page.locator(".msg-user").filter(has_text="Ich nehme Vorschlag 2").wait_for(timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator(".choice-actions").count(), 0)
+            finally:
+                browser.close()
+
+    def test_proposals_replace_the_plan_button_and_report_missing_pictures(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright nicht installiert")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page(locale="de-DE")
+                page.goto(self.server.launch_url)
+                page.locator("#prompt").fill("Zeig mir vorschlagsbilder mit plan")
+                page.get_by_role("button", name="Senden").click()
+                page.get_by_role("button", name="Vorschlag 4 nehmen").wait_for(timeout=WAIT_SECONDS * 1000)
+                # Die Wahl eines Vorschlags gibt den Plan frei; ein eigener Plan-Knopf würde ohne Look loslegen.
+                self.assertEqual(page.locator(".plan-actions").count(), 0)
+                self.assertIn("Szene 2: Schluss", page.locator("#messages").inner_text())
+                page.locator(".done-note").wait_for(timeout=WAIT_SECONDS * 1000)
+                page.locator("#prompt").fill("Noch einmal vorschlagsbilder ohne bilder")
+                page.get_by_role("button", name="Senden").click()
+                page.locator(".done-note").nth(1).wait_for(timeout=WAIT_SECONDS * 1000)
+                # Gescheitertes Aufnehmen: keine alten Bilder unter der neuen Antwort, sondern ein klarer Hinweis.
+                page.locator(".choice-actions").filter(has_text="Keine Vorschlagsbilder gefunden").wait_for(
+                    timeout=WAIT_SECONDS * 1000)
+                self.assertEqual(page.locator(".choice-card").count(), 0)
+            finally:
+                browser.close()
+
+    def test_proposal_rules_reach_the_ai(self):
+        rules = (ROOT / "studio-vorlage" / "STUDIO-REGELN.md").read_text(encoding="utf-8")
+        template = (ROOT / "studio-vorlage" / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("<<VORSCHLAEGE …>>", engines.system_prompt(None))
+        self.assertIn("<<VORSCHLAEGE", rules)
+        self.assertIn("tools/vorschlaege.py", rules)
+        self.assertIn("tools/FIGUREN.md", rules)
+        self.assertIn("<<VORSCHLAEGE", (ROOT / "studio-app" / "static" / "choices.js").read_text(encoding="utf-8"))
+        for name in ("tools/FIGUREN.md", "tools/vorschlaege.py"):
+            self.assertIn(name, template)
+
     def test_google_voice_is_set_up_in_the_settings(self):
         try:
             from playwright.sync_api import sync_playwright

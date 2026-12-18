@@ -166,6 +166,12 @@ Dort wählst du auch die **Sprache** der Stimme: Deutsch, Englisch oder „Wie d
 
 Unter dem Eingabefeld öffnet **„Stil wählen“** eine Übersicht mit 38 Stilen, jeder mit kleinem Vorschaubild: von Flat Design, Bauhaus und Neon über Comic, Manga, Aquarell und Pixel Art bis zu Whiteboard, Blaupause und Infografik. Du kannst suchen und nach Art filtern. Ein Klick schreibt den Stil in deinen Auftrag (z. B. „Stil: Aquarell – weich verlaufende Farbflächen …“); ein anderer Stil ersetzt ihn.
 
+### Vorschlagsbilder und Figuren
+
+Bevor ein neues Video entsteht, zeichnet die KI 4–5 Standbilder vom wichtigsten Moment. Hast du einen Stil gewählt, sind es Varianten in diesem Stil, sonst verschiedene Stile. Die Bilder erscheinen unter ihrer Antwort, jedes mit einem Knopf **„Vorschlag … nehmen“**. Erst nach deiner Wahl baut sie den Film, genau in diesem Look. Gefällt dir ein Bild fast, schreibe einfach, was sich ändern soll. Willst du ohne Vorschläge starten, schreib „ohne Vorschläge“ oder „leg direkt los“ in deinen Auftrag.
+
+Figuren zeichnet die KI nach festen Regeln: erwachsene Proportionen, Hände mit Fingern, Licht und Schatten aus einer Richtung, wechselnde Linienstärke, Details an Haaren und Kleidung. Liegen eigene Figuren oder Illustrationen in `assets`, benutzt sie diese statt neu zu zeichnen. Das ergibt die beste Qualität.
+
 ### Internetzugriff
 
 Standardmäßig bekommt die KI keine Werkzeuge für das Internet und ist angewiesen, nichts abzurufen. Unter **„Einstellungen“** kannst du erlauben, dass sie Links öffnet und im Web sucht, zum Beispiel um sich eine Webseite als Vorlage anzusehen. Der Schalter ist keine technische Sperre: Die KI arbeitet mit einer Konsole auf deinem Rechner. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf deinem Rechner mit deinen Rechten.

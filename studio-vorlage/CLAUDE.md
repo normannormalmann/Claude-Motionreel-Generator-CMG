@@ -17,6 +17,8 @@
 - `tools/bewegung.js` liefert Kurven und Übergänge als Funktionen der Zeit. Nutze sie, statt eigene zu schreiben.
 - `tools/DREI-D.md` gilt für 3D-Szenen mit three.js – nur, wenn das Studio 3D als eingeschaltet meldet.
 - `tools/marke.py` misst Farben und verwaltet das Markenprofil `assets/marke.json` (Farben mit festen Rollen).
+- `tools/FIGUREN.md` beschreibt, wie Figuren und Illustrationen detailliert und erwachsen wirken. Lies sie, sobald Menschen, Tiere oder illustrierte Gegenstände vorkommen.
+- `tools/vorschlaege.py` nimmt Vorschlagsbilder auf, aus denen die Person vor einem neuen Video den Look wählt.
 - `tools/sprecher.py` erzeugt Sprecherstimme, Zeitleiste und Untertitel für Erklärvideos.
 
 ## Technischer Aufbau

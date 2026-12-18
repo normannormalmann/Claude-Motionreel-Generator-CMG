@@ -5,12 +5,13 @@ Aufrufe unten immer mit dem Python aus `CLAUDE.md`.
 
 ## Ablauf für jedes neue Video
 
-1. **Look festlegen.** Bevor du animierst: Farben als Hex-Werte, Schriften, Schriftgrößen, Abstände – und den Bewegungscharakter. Lies dazu `tools/BEWEGUNG.md`. Marken-Vorgaben der Person gehen vor; gibt es `assets/marke.json`, gilt dieses Markenprofil (siehe „Markenprofil“).
-2. **Ablaufplan.** Bei Videos über 15 Sekunden und bei jedem Video mit Sprecherstimme zuerst nur den Plan schreiben, noch nichts rendern (siehe „Ablaufplan zur Freigabe“).
-3. **Bauen.** Eine HTML-Datei mit `window.seek(timeInSeconds)`.
-4. **Prüfen vor dem Rendern.** `tools/pruefen.py code <datei.html>` und `tools/pruefen.py bild <datei.html> --dauer <Sekunden>`. Jeden FEHLER beheben, Hinweise abwägen.
-5. **Vorschau rendern** mit `tools/rendern.py` (siehe „Rendern“), Kontaktübersicht ansehen, höchstens zwei Korrekturrunden.
-6. **Prüfen nach dem Rendern.** `tools/pruefen.py video <vorschau.mp4>`. Meldet es einen harten Bildsprung mitten in einer Szene oder Stille, sieh dir die Stelle an und behebe sie, wenn sie nicht gewollt ist.
+1. **Vorschlagsbilder.** Zuerst 4–5 Standbilder zur Auswahl zeigen und auf die Wahl der Person warten (siehe „Vorschlagsbilder“). Kommen Menschen, Tiere oder illustrierte Gegenstände vor, lies vorher `tools/FIGUREN.md`.
+2. **Look festlegen.** Aus dem gewählten Vorschlag: Farben als Hex-Werte, Schriften, Schriftgrößen, Abstände – und den Bewegungscharakter. Lies dazu `tools/BEWEGUNG.md`. Marken-Vorgaben der Person gehen vor; gibt es `assets/marke.json`, gilt dieses Markenprofil (siehe „Markenprofil“).
+3. **Ablaufplan.** Bei Videos über 15 Sekunden und bei jedem Video mit Sprecherstimme gehört ein Plan dazu, noch nichts rendern (siehe „Ablaufplan zur Freigabe“). Er steht in derselben Antwort wie die Vorschlagsbilder.
+4. **Bauen.** Eine HTML-Datei mit `window.seek(timeInSeconds)`, aufbauend auf dem gewählten Vorschlag.
+5. **Prüfen vor dem Rendern.** `tools/pruefen.py code <datei.html>` und `tools/pruefen.py bild <datei.html> --dauer <Sekunden>`. Jeden FEHLER beheben, Hinweise abwägen.
+6. **Vorschau rendern** mit `tools/rendern.py` (siehe „Rendern“), Kontaktübersicht ansehen, höchstens zwei Korrekturrunden.
+7. **Prüfen nach dem Rendern.** `tools/pruefen.py video <vorschau.mp4>`. Meldet es einen harten Bildsprung mitten in einer Szene oder Stille, sieh dir die Stelle an und behebe sie, wenn sie nicht gewollt ist.
 
 `tools/pruefen.py bild` nimmt 960 × 540 an. Hat die Animation ein anderes Format, gib `--breite` und `--hoehe` an (z. B. 540 und 960 für Hochformat). Die Animation muss sich an die Größe des Browserfensters anpassen.
 
@@ -29,9 +30,23 @@ Rendere immer mit `tools/rendern.py`. Schreibe kein eigenes Render-Skript und le
 - Neben dem Video entsteht `<name>.szenen.json`. Daraus zeigt das Studio eine Zeitleiste, auf der die Person eine Szene auswählt. Mit Sprecherstimme kommen die Szenen aus den Überschriften des Sprechertexts. Ohne Stimme gib sie in der Animation an: `window.SZENEN = [{ name: 'Intro', start: 0 }, { name: 'Produkt', start: 4.5 }];` – kurze, verständliche Namen, `start` in Sekunden, passend zu den Szenen im Ablaufplan. Meldet das Werkzeug „Keine Szenen gefunden“, ergänze `window.SZENEN` und rendere neu.
 - Hilfsdateien zur Fehlersuche gehören in `projekte/<Gespräch>/`, nicht in den Temp-Ordner des Systems, und werden danach gelöscht.
 
+## Vorschlagsbilder
+
+Bevor ein neues Video entsteht, wählt die Person aus 4–5 Standbildern den Look. Ein Bild ist schnell gezeichnet; ein ganzer Film im falschen Look kostet viel Zeit.
+
+- **Wann:** bei jedem neuen Video. Nicht bei Änderungen an einem bestehenden Video, nicht, wenn die Person in diesem Gespräch schon einen Vorschlag gewählt hat, und nicht, wenn sie schreibt, dass du direkt loslegen oder ohne Vorschläge arbeiten sollst.
+- **Was:** jedes Bild zeigt den wichtigsten Moment des Videos, fertig gestaltet, mit echtem Text, in der Qualität des späteren Films. Figuren nach `tools/FIGUREN.md`. Kein Platzhalter, keine Skizze.
+- **Wie verschieden:** Hat die Person in der Stil-Auswahl einen Stil gewählt („Stil: …“), sind es Varianten in diesem Stil, zum Beispiel Farbstimmung, Detailgrad, Bildaufbau und Lichtstimmung. Sonst unterscheiden sie sich in der Zeichenweise, nicht nur in den Farben: Linienführung, Formensprache, Schattierung, Perspektive und Bildausschnitt (zum Beispiel halbrealistischer Erklärfilm, Isometrie, Comic mit Tusche, Papierschnitt, Linolschnitt). Fünf Farbstimmungen derselben Zeichnung sind keine Auswahl – zeichne jeden Vorschlag eigens. Mit Markenprofil benutzen alle Vorschläge die Markenfarben.
+- **Bauen:** jeden Vorschlag als eigene Datei `projekte/<Gespräch>/vorschlag_<Nummer>.html` mit `window.seek(t)`. Das Standbild steht schon bei `t = 0` fertig da (sonst `--zeit` angeben). Format wie das spätere Video (Hochformat: `--breite 540 --hoehe 960`).
+- **Aufnehmen:** `tools/vorschlaege.py bilder projekte/<Gespräch>/vorschlag_1.html … projekte/<Gespräch>/vorschlag_5.html --out exports/<Gespräch>/vorschlaege`. Gib bei jedem Aufnehmen alle Vorschlagsseiten an, auch nach einer Änderung an nur einer. Das Werkzeug legt einen neuen Satz Bilder samt `uebersicht.jpg` an und ersetzt die früheren erst, wenn alles geklappt hat. Sieh dir die Übersicht an und verbessere schwache Bilder (eine Runde).
+- **Zeigen:** eine Zeile pro Vorschlag: Nummer, kurzer Name, was ihn ausmacht. Braucht das Video einen Ablaufplan, folgt er darunter in derselben Antwort; seine Zeile zum Look lautet dann „wie der gewählte Vorschlag“, und der Bewegungscharakter passt zu allen Vorschlägen. Beende die Antwort mit genau der Zeile `<<VORSCHLAEGE …>>`, die `tools/vorschlaege.py` zuletzt ausgegeben hat – mit der Kennung darin. Meldet das Werkzeug einen FEHLER, behebe ihn; ohne neue Bilder keine Kennzeichnung. Das Studio zeigt die Bilder dann mit je einem Knopf zur Wahl. Rendere noch kein Video.
+- **Nach der Wahl** („Ich nehme Vorschlag 3 …“): Der gezeigte Ablaufplan gilt damit als freigegeben. Baue das Video auf der Datei des gewählten Vorschlags auf und übernimm Figuren, Farben, Schriften und Bildaufbau genau. Wünscht die Person Änderungen an einem Vorschlag, ändere ihn, nimm alle Bilder neu auf und zeige sie wieder mit der neuen Zeile `<<VORSCHLAEGE …>>`.
+
 ## Ablaufplan zur Freigabe
 
-Der Plan beginnt mit einer Zeile zum Look und einer zur Bewegung (Bewegungscharakter aus `tools/BEWEGUNG.md` in einfachen Worten). Dann eine kurze Liste, eine Zeile pro Szene: Zeit, Aussage, was zu sehen ist, wie es sich bewegt. Bei Sprecherstimme zusätzlich der vollständige Sprechertext. Schreibe als letzte Zeile der Antwort genau `<<ABLAUFPLAN>>` – das Studio zeigt der Person dann einen Knopf zur Freigabe. Beginne erst nach der Freigabe mit dem Bauen. Ändert die Person den Plan, zeige ihn erneut mit derselben letzten Zeile.
+Der Plan beginnt mit einer Zeile zum Look und einer zur Bewegung (Bewegungscharakter aus `tools/BEWEGUNG.md` in einfachen Worten). Dann eine kurze Liste (keine Tabelle – das Studio zeigt keine Tabellen), eine Zeile pro Szene: Zeit, Aussage, was zu sehen ist, wie es sich bewegt. Bei Sprecherstimme zusätzlich der vollständige Sprechertext. Schreibe als letzte Zeile der Antwort genau `<<ABLAUFPLAN>>` – das Studio zeigt der Person dann einen Knopf zur Freigabe. Beginne erst nach der Freigabe mit dem Bauen. Ändert die Person den Plan, zeige ihn erneut mit derselben letzten Zeile.
+
+Steht der Plan zusammen mit Vorschlagsbildern in einer Antwort, endet sie nur mit `<<VORSCHLAEGE …>>`, ohne `<<ABLAUFPLAN>>`: Die Wahl eines Vorschlags gibt den Plan frei.
 
 Kein Plan nötig bei kurzen Videos ohne Sprecher, bei Änderungen an einem bestehenden Video und wenn die Person schreibt, dass du direkt loslegen sollst.
 
@@ -40,7 +55,7 @@ Kein Plan nötig bei kurzen Videos ohne Sprecher, bei Änderungen an einem beste
 - **Beschleunigung nach Rolle.** Auftritte bremsen weich ab (z. B. `cubic-bezier(0.16, 1, 0.3, 1)`). Abgänge beschleunigen (z. B. `cubic-bezier(0.7, 0, 0.84, 0)`). Kamerafahrten und Farbwechsel beginnen und enden weich. Nie dieselbe Kurve für alles.
 - **Abgänge sind kürzer** als Auftritte, etwa 40–50 % kürzer.
 - **Versetzte Einsätze.** Wörter 60–120 ms nacheinander, Listenpunkte 40–80 ms. Das nächste Element startet, wenn das vorige zu 30–50 % angekommen ist. Alles gleichzeitig wirkt billig, streng nacheinander wirkt hölzern.
-- **Angekommenes steht still.** Kein Dauerschweben, kein Pulsieren, kein Nachrutschen nach der Landung.
+- **Angekommenes steht still.** Kein Dauerschweben, kein Pulsieren, kein Nachrutschen nach der Landung. Ausnahme: Figuren atmen ganz leicht und blinzeln (siehe `tools/FIGUREN.md`).
 - **Deckkraft und Farbe federn nie.** Überschwingen nur bei Position und Größe, und sparsam.
 - **Drei bis fünf Arten von Übergängen** pro Video, jede ausgelöst durch etwas im Bild. Nicht jede Szene gleich beginnen lassen.
 - **Lesezeit.** Text bleibt mindestens so lange stehen, wie man braucht, um ihn zweimal zu lesen.
