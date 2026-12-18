@@ -143,9 +143,9 @@ Under **"Model"** at the top right, you choose who builds your video:
 | Choice | Service | Sign-in |
 |---|---|---|
 | Opus, Sonnet | Claude (Claude Code) | Claude account, e.g. Pro or Max |
-| GPT-6-Astra, GPT-6.1-Sol | ChatGPT (via OpenAI Codex) | ChatGPT account, e.g. Plus or Pro |
+| GPT-6.3-Astra, GPT-6.2-Sol | ChatGPT (via OpenAI Codex) | ChatGPT account, e.g. Plus or Pro |
 
-<img src="docs/images/modell-auswahl.png" alt="Model selection with Claude (Opus, Sonnet) and ChatGPT (GPT-6-Astra, GPT-6.1-Sol)" width="420">
+<img src="docs/images/modell-auswahl.png" alt="Model selection with Claude (Opus, Sonnet) and ChatGPT (GPT-6.3-Astra, GPT-6.2-Sol)" width="420">
 
 The first time you pick a GPT model, the studio asks you to sign in with ChatGPT. You don't need an API key. Usage counts against your ChatGPT plan's limits.
 

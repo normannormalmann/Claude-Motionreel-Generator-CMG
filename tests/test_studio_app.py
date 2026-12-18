@@ -142,7 +142,7 @@ class HelperTests(unittest.TestCase):
         self.assertIsNone(describe_codex_item({"type": "error", "message": "Warnung"}))
 
     def test_resolve_model_maps_choices_and_falls_back(self):
-        self.assertEqual((resolve_model("codex-max")[0].key, resolve_model("codex-max")[1]), ("codex", "gpt-6-astra"))
+        self.assertEqual((resolve_model("codex-max")[0].key, resolve_model("codex-max")[1]), ("codex", "gpt-6.3-astra"))
         self.assertEqual((resolve_model("sonnet")[0].key, resolve_model("sonnet")[1]), ("claude", "sonnet"))
         self.assertEqual((resolve_model("gibt-es-nicht")[0].key, resolve_model("gibt-es-nicht")[1]), ("claude", "opus"))
 
@@ -159,7 +159,7 @@ class HelperTests(unittest.TestCase):
         self.assertFalse(parse(0, "[]", ""))
 
     def test_codex_runs_without_web_search_apps_and_mcp(self):
-        args = engines.CodexEngine().chat_args("gpt-6.1-sol", None)
+        args = engines.CodexEngine().chat_args("gpt-6.2-sol", None)
         for value in ('web_search="disabled"', "features.apps=false", "mcp_servers={}"):
             self.assertEqual(args[args.index(value) - 1], "-c")
 
@@ -477,14 +477,14 @@ class ChatTests(ServerTestCase):
         items = self.wait_until_idle()
         self.assertEqual([item["kind"] for item in items], ["user", "assistant", "tool", "tool", "done"])
         self.assertIn("resume=nein", items[1]["text"])
-        self.assertIn("modell=gpt-6-astra", items[1]["text"])
+        self.assertIn("modell=gpt-6.3-astra", items[1]["text"])
         self.assertEqual(items[2]["text"], "Führt aus: ffmpeg -version")
         self.assertEqual(items[3]["text"], "Erstellt fake.mp4")
 
         self.request("POST", "/api/chat", body={"message": "Weiter", "model": "codex"})
         items = self.wait_until_idle()
         self.assertIn("resume=ja", items[6]["text"])
-        self.assertIn("modell=gpt-6.1-sol", items[6]["text"])
+        self.assertIn("modell=gpt-6.2-sol", items[6]["text"])
         saved = json.loads((self.data / "session.json").read_text(encoding="utf-8"))
         self.assertEqual((saved["sessions"], saved["engine"], saved["folder"]),
                          ({"codex": "test-thread-1"}, "codex", self.server.bridge.folder))
