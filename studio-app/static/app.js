@@ -40,6 +40,7 @@
   const I18N = window.CMGI18n;
   const Progress = window.CMGProgress;
   const Feedback = window.CMGFeedback;
+  const Choices = window.CMGChoices;
   const { t } = I18N;
   const state = {
     next: 0, busy: false, startedAt: 0, wake: null, videoSignature: '', knownVideos: null,
@@ -139,11 +140,17 @@
       element.className = 'msg msg-user';
       element.textContent = item.text;
       removePlanActions(); // Die Person hat geantwortet: Ältere Pläne warten nicht mehr auf die Freigabe.
+      Choices.remove();
     } else if (item.kind === 'assistant') {
       element = document.createElement('div');
       element.className = 'msg msg-assistant';
-      element.innerHTML = renderMarkdown(item.text.split(PLAN_MARK).join('').trim());
-      if (item.text.includes(PLAN_MARK)) {
+      element.innerHTML = renderMarkdown(Choices.strip(item.text.split(PLAN_MARK).join('')).trim());
+      // Stehen Plan und Vorschläge in einer Antwort, gibt die Wahl eines Vorschlags den Plan mit frei.
+      if (Choices.has(item.text)) {
+        removePlanActions();
+        Choices.remove();
+        element.append(Choices.actions(item.text));
+      } else if (item.text.includes(PLAN_MARK)) {
         removePlanActions();
         element.append(planActions());
       }
@@ -210,6 +217,7 @@
     $('working').hidden = !busy;
     $('send').disabled = busy;
     if (!busy) Progress.setRender(null);
+    Choices.fill();
     if (!$('update').hidden && !state.updating && !$('update-start').hidden) {
       $('update-start').disabled = busy;
       $('update-status').textContent = busy ? t('Warte, bis der laufende Auftrag fertig ist.') : '';
@@ -242,6 +250,7 @@
     state.next = 0;
     Progress.reset();
     state.knownVideos = null;
+    Choices.update([]);
     refreshFiles();
     if (state.wake) state.wake();
   }
@@ -326,7 +335,8 @@
     // Kontaktübersichten von tools/rendern.py stehen anklickbar unter ihrem Video, nicht bei den Vorschaubildern.
     const sheets = new Map(videos.map((video) => [video, Feedback.sheetFor(video, files)]));
     const attached = new Set(sheets.values());
-    const images = files.filter((f) => f.type === 'image' && !attached.has(f)).slice(0, MAX_THUMBS);
+    // Vorschlagsbilder stehen zur Wahl unter der Antwort der KI, nicht noch einmal in der Galerie.
+    const images = files.filter((f) => f.type === 'image' && !attached.has(f) && !Choices.isProposal(f)).slice(0, MAX_THUMBS);
     const signature = files.map((f) => f.name + f.modified + (f.scenes ? ':' + f.scenes.map((s) => s.name + s.start).join(',') : '')).join('|');
     // Auch eine leere Galerie muss einmal als "bekannt" gelten, sonst zählt das erste Video nie als neu.
     if (signature === state.videoSignature && state.knownVideos !== null) return;
@@ -447,6 +457,7 @@
       const data = await api('/api/files', {}, FILES_TIMEOUT_MS);
       if (generation !== state.filesGeneration) return;
       renderVideos(data.exports || []);
+      Choices.update(data.exports || []);
       renderAssets(data.assets || []);
     } catch (error) { /* Nächster Versuch beim nächsten Intervall */ }
   }
@@ -740,6 +751,14 @@
     if (result === 'missing' && currentEngine() !== 'claude') { $('model').value = DEFAULT_MODEL; checkLogin(false); }
   });
   Feedback.init({ prompt: $('prompt'), toast });
+  Choices.setup({
+    mediaUrl,
+    isBusy: () => state.busy,
+    choose: (number) => {
+      if (state.busy) { toast(t('Es läuft gerade noch ein Auftrag.')); return; }
+      sendMessage(t('Ich nehme Vorschlag {0}. Bitte baue das Video in diesem Look.', number));
+    },
+  });
   if (window.CMGStyles) window.CMGStyles.init({ prompt: $('prompt'), toast });
   window.CMGSettings.init({ api, postJson, toast });
   refreshFiles();

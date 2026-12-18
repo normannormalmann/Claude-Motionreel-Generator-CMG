@@ -3,12 +3,23 @@
 import json
 import os
 import re
+import struct
 import sys
 import time
+import zlib
 from pathlib import Path
 
 SESSION_ID = "test-session-1"
 FOLDER_HINT = re.compile(r"exports/([\w-]+)/")
+
+
+def tiny_png(red, green, blue):
+    """Ein einfarbiges PNG mit 16 × 9 Bildpunkten, ohne fremde Bibliothek."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\x00" + bytes((red, green, blue)) * 16 for _ in range(9))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 9, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
 def emit(event):
@@ -66,6 +77,21 @@ def main():
             Path(os.environ["CMG_FORTSCHRITT"]).write_text('{"schritt": "bilder", "fertig": 376, "gesamt": 755}',
                                                            encoding="utf-8")
             time.sleep(6)
+        emit({"type": "result", "subtype": "success", "is_error": False, "result": "ok", "session_id": SESSION_ID})
+        return 0
+    if "vorschlagsbilder" in message:
+        # Wie tools/vorschlaege.py: ein Satz mit vier Bildern unter exports/<Gespräch>/vorschlaege/<Kennung>,
+        # dazu ein älterer Satz, der nicht zur Antwort gehört. "ohne bilder": Das Aufnehmen ist gescheitert.
+        current = "20261218-110000-cd34" if "ohne bilder" in message else "20261218-101500-ab12"
+        older = "20261218-090000-0000"
+        for name, count in ((older, 2), (current, 0 if "ohne bilder" in message else 4)):
+            target = Path.cwd() / "exports" / folder / "vorschlaege" / name
+            target.mkdir(parents=True, exist_ok=True)
+            for number in range(1, count + 1):
+                (target / "vorschlag_{}.png".format(number)).write_bytes(tiny_png(60 * number, 40, 200 - 40 * number))
+        plan = "\n\n- Szene 1: Aufhänger\n- Szene 2: Schluss" if "mit plan" in message else ""
+        emit({"type": "assistant", "message": {"content": [{"type": "text", "text":
+            "1. Editorial\n2. Isometrie\n3. Linolschnitt\n4. Flat mit Schatten{}\n\n<<VORSCHLAEGE {}>>".format(plan, current)}]}})
         emit({"type": "result", "subtype": "success", "is_error": False, "result": "ok", "session_id": SESSION_ID})
         return 0
     if "ablaufplan" in message:

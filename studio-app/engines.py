@@ -40,7 +40,9 @@ APP_SYSTEM_PROMPT = (
     "Prüfung mit tools/pruefen.py, das Rendern mit tools/rendern.py und Erklärvideos mit Sprecherstimme "
     "(tools/sprecher.py). Fehlt die Datei, "
     "arbeite nach CLAUDE.md. Zeigst du einen Ablaufplan zur Freigabe, schreibe als letzte Zeile der Antwort "
-    "genau <<ABLAUFPLAN>>."
+    "genau <<ABLAUFPLAN>>. Zeigst du Vorschlagsbilder zur Auswahl, beende die "
+    "Antwort mit genau der Zeile <<VORSCHLAEGE …>>, die tools/vorschlaege.py ausgibt; steht ein Ablaufplan in "
+    "derselben Antwort, entfällt dann <<ABLAUFPLAN>>."
 )
 
 

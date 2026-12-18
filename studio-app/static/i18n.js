@@ -87,6 +87,13 @@
     'Der Ablaufplan passt. Bitte setze ihn jetzt um und erstelle die Vorschau.':
       'The plan looks good. Please build it now and create the preview.',
     'Oder schreibe unten, was sich ändern soll.': 'Or write below what should change.',
+    'Vorschlag {0}': 'Option {0}',
+    'Vorschlag {0} nehmen': 'Choose option {0}',
+    'Groß ansehen': 'View large',
+    'Die Bilder erscheinen gleich …': 'The pictures will appear in a moment …',
+    'Keine Vorschlagsbilder gefunden. Schreibe unten, wie es weitergehen soll.': 'No proposal pictures found. Write below how to continue.',
+    'Oder schreibe unten, was du an einem Vorschlag ändern möchtest.': 'Or write below what you would like to change in an option.',
+    'Ich nehme Vorschlag {0}. Bitte baue das Video in diesem Look.': 'I choose option {0}. Please build the video in this look.',
     'Die Sprache lässt sich nicht umstellen, weil der Browser keine Einstellungen speichert.':
       'The language cannot be changed because the browser does not store settings.',
 

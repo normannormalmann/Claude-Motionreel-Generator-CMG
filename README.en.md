@@ -180,6 +180,12 @@ If you change a sentence, only that section is spoken again.
 
 Below the input field, **"Choose a style"** opens an overview of 38 styles, each with a small preview image: from flat design, Bauhaus and neon through comic, manga, watercolour and pixel art to whiteboard, blueprint and infographic. You can search and filter by kind. One click writes the style into your request; another style replaces it.
 
+### Proposal pictures and characters
+
+Before a new video is made, the AI draws 4–5 still pictures of the most important moment. If you chose a style, they are variations in that style; otherwise different styles. The pictures appear below its answer, each with a **“Choose option …”** button. Only after your choice does it build the film, exactly in that look. If a picture is almost right, just write what should change. To start without proposals, write “without proposals” or “start right away” in your request.
+
+The AI draws characters by fixed rules: adult proportions, hands with fingers, light and shadow from one direction, varying line weight, details in hair and clothing. If your own characters or illustrations are in `assets`, it uses them instead of drawing new ones. That gives the best quality.
+
 ### Internet access
 
 By default the AI gets no tools for the internet and is instructed not to fetch anything. Under **"Settings"** you can allow it to open links and search the web, for example to look at a website as a reference. The switch is not a technical barrier: the AI works with a console on your computer. Only open pages you trust: the AI reads foreign content there and works on your computer with your rights.
