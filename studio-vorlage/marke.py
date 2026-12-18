@@ -26,7 +26,17 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
-PROFILE = Path("assets") / "marke.json"
+PROFILE_NAME = "marke.json"
+DEFAULT_FILES_DIR = "assets"
+FILES_VARIABLE = "CMG_DATEIEN"  # Ordner mit den eigenen Dateien der gewählten Marke, relativ zum Studio-Ordner
+
+
+def profile_path():
+    """Wo das Markenprofil liegt: im Ordner, den das Studio nennt (nur innerhalb des Studio-Ordners), sonst assets."""
+    folder = Path(os.environ.get(FILES_VARIABLE) or DEFAULT_FILES_DIR)
+    if folder.is_absolute() or folder.anchor or ".." in folder.parts or ":" in str(folder):
+        folder = Path(DEFAULT_FILES_DIR)
+    return folder / PROFILE_NAME
 ROLES = {
     "hintergrund": "Grundfläche des Bildes",
     "flaeche": "Karten, Kästen und andere Flächen auf dem Hintergrund",
@@ -145,7 +155,7 @@ def validate(data):
 
 def load(studio):
     """Das Profil des Studios, oder None, wenn es keins gibt."""
-    path = Path(studio) / PROFILE
+    path = Path(studio) / profile_path()
     if not path.is_file():
         return None
     try:
@@ -155,11 +165,11 @@ def load(studio):
     except (OSError, ValueError, RecursionError) as error:
         if isinstance(error, BrandError):
             raise
-        raise BrandError("Das Markenprofil {} ist nicht lesbar.".format(PROFILE.as_posix()))
+        raise BrandError("Das Markenprofil {} ist nicht lesbar.".format(profile_path().as_posix()))
 
 
 def save(studio, profile):
-    path = Path(studio) / PROFILE
+    path = Path(studio) / profile_path()
     temp = path.with_suffix(".tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -358,7 +368,7 @@ def command_create(args):
 def command_show(args):
     profile = load(args.ordner)
     if not profile:
-        raise BrandError("Es gibt noch kein Markenprofil ({}).".format(PROFILE.as_posix()))
+        raise BrandError("Es gibt noch kein Markenprofil ({}).".format(profile_path().as_posix()))
     show(profile)
 
 

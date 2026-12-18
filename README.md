@@ -176,6 +176,19 @@ Figuren zeichnet die KI nach festen Regeln: erwachsene Proportionen, Hände mit 
 
 Standardmäßig bekommt die KI keine Werkzeuge für das Internet und ist angewiesen, nichts abzurufen. Unter **„Einstellungen“** kannst du erlauben, dass sie Links öffnet und im Web sucht, zum Beispiel um sich eine Webseite als Vorlage anzusehen. Der Schalter ist keine technische Sperre: Die KI arbeitet mit einer Konsole auf deinem Rechner. Öffne nur Seiten, denen du vertraust: Die KI liest dort fremde Inhalte und arbeitet auf deinem Rechner mit deinen Rechten.
 
+### Marken und Projekte
+
+Arbeitest du für mehrere Firmen oder Kunden, legst du oben unter **„Marke“** mit **„Neue Marke …“** für jede eine eigene Marke an. Jede Marke hat ihren eigenen Ordner im Studio-Ordner:
+
+```
+Marken/Cosona/
+  Dateien/               Logos, Bilder, Musik und das Markenprofil
+  Kapitalanlage-Reel/    die fertigen Videos dieses Projekts
+    quellen/             Arbeitsdateien der KI
+```
+
+„Eigene Dateien“, die Gesprächsliste und das Markenprofil zeigen immer nur, was zur gewählten Marke gehört. Über dem Eingabefeld gibst du dem **Projekt** einen Namen. Ein vorhandener Name setzt das Projekt fort, ohne Namen vergibt das Studio einen mit Datum. Unter **„Allgemein“** bleibt alles wie bisher in `assets`, `exports` und `projekte`.
+
 ### Markenprofil
 
 Damit jedes Video zu deiner Marke passt, kann die KI ein Markenprofil anlegen: wenige Farben mit festen Rollen (Hintergrund, Fläche, Text, Akzent). Bitte sie zum Beispiel: „Lege ein Markenprofil aus meinem Logo in assets an.“ Sie misst die Farben, schlägt die Rollen vor und prüft, ob Text darauf gut lesbar ist. Das Profil liegt als `assets/marke.json` im Studio-Ordner und gilt dann für alle neuen Videos. Bei eingeschaltetem Internetzugriff kann die KI die Farben auch von einer Webseite ablesen.

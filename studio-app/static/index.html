@@ -20,6 +20,10 @@
     <div class="topbar-actions">
       <button class="primary small" id="update-open" type="button" aria-haspopup="dialog" hidden>Update verfügbar</button>
       <label class="model-select">
+        <span>Marke</span>
+        <select id="brand" title="Jede Marke hat eigene Dateien, Projekte und Gespräche"><option value="">Allgemein</option></select>
+      </label>
+      <label class="model-select">
         <span>Modell</span>
         <select id="model">
           <optgroup label="Claude">
@@ -70,6 +74,15 @@
 
       <form class="composer" id="composer">
         <div class="templates" id="templates" aria-label="Vorlagen"></div>
+        <div class="project-row">
+          <label class="project-field" id="project-field">
+            <span>Projekt</span>
+            <input id="project" list="project-list" maxlength="40" autocomplete="off"
+              placeholder="Name, z. B. Kapitalanlage-Reel (optional)" title="Alles aus diesem Gespräch landet im Ordner dieses Projekts. Ein vorhandener Name setzt das Projekt fort.">
+          </label>
+          <datalist id="project-list"></datalist>
+          <span class="project-current" id="project-current" hidden></span>
+        </div>
         <textarea id="prompt" rows="4" placeholder="Zum Beispiel: Erstelle ein 10-Sekunden-Intro für mein Café „Bohne & Blatt“ in warmen Farben …"></textarea>
         <div class="composer-row">
           <button class="ghost small" id="style-open" type="button" title="Zeigt Stile mit Vorschaubild zur Auswahl">Stil wählen</button>
@@ -92,7 +105,7 @@
 
       <section class="panel">
         <div class="panel-head">
-          <h2>Eigene Dateien</h2>
+          <h2>Eigene Dateien <span class="files-brand" id="files-brand"></span></h2>
           <button class="ghost small" data-open="assets" type="button">Ordner</button>
         </div>
         <label class="dropzone" id="dropzone">
@@ -342,6 +355,7 @@
   <script src="/static/timeline.js"></script>
   <script src="/static/feedback.js"></script>
   <script src="/static/choices.js"></script>
+  <script src="/static/brands.js"></script>
   <script src="/static/settings.js"></script>
   <script src="/static/app.js"></script>
 </body>

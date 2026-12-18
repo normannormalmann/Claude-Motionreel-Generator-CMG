@@ -109,6 +109,20 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn('--marke-schrift-ueberschrift: "Fira Sans";', shown)
 
+    def test_profile_lives_in_the_files_folder_the_studio_names(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"CMG_DATEIEN": "Marken/Kunde B/Dateien"}):
+            code, output = run(["--ordner", str(self.studio), "anlegen", "--name", "Kunde B", "--hintergrund", "#f4efe6",
+                                "--text", "#2B2118", "--akzent", "#B5651D"])
+            self.assertEqual(code, 0, output)
+            self.assertEqual(marke.load(self.studio)["name"], "Kunde B")
+        self.assertTrue((self.studio / "Marken" / "Kunde B" / "Dateien" / "marke.json").is_file())
+        self.assertFalse((self.studio / "assets").exists())
+        self.assertIsNone(marke.load(self.studio))
+        for unsafe in ("../ausserhalb", "C:/fremd", "/etc"):
+            with mock.patch.dict(os.environ, {"CMG_DATEIEN": unsafe}):
+                self.assertEqual(marke.profile_path(), Path("assets") / "marke.json", unsafe)
+
     def test_weak_contrast_is_reported_but_the_profile_is_kept(self):
         code, output = run(["--ordner", str(self.studio), "anlegen", "--name", "Blass", "--hintergrund", "#FFFFFF",
                             "--text", "#BBBBBB", "--akzent", "#FFEE88"])
@@ -136,7 +150,7 @@ class ProfileTests(unittest.TestCase):
         self.assertIsNone(marke.load(self.studio))
         (self.studio / "assets").mkdir()
         for content in ("kaputt", "[]", '{"name": "X"}', "[" * 5000, "x" * (marke.MAX_PROFILE_BYTES + 1)):
-            (self.studio / marke.PROFILE).write_text(content, encoding="utf-8")
+            (self.studio / marke.profile_path()).write_text(content, encoding="utf-8")
             with self.assertRaises(marke.BrandError):
                 marke.load(self.studio)
 
@@ -158,7 +172,7 @@ class ProfileTests(unittest.TestCase):
         pruefen.check_brand(shots, report, self.studio)
         self.assertEqual(len(report.lines), 1)
         self.assertTrue(report.lines[0].startswith("HINWEIS Bei 2.0 s haben größere Flächen"), report.lines)
-        (self.studio / marke.PROFILE).write_text("kaputt", encoding="utf-8")
+        (self.studio / marke.profile_path()).write_text("kaputt", encoding="utf-8")
         broken = pruefen.Report()
         pruefen.check_brand(shots, broken, self.studio)
         self.assertIn("nicht lesbar", broken.lines[0])

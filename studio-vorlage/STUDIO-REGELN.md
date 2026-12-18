@@ -3,6 +3,10 @@
 Diese Datei gehört zum Motion Studio und wird bei jedem Update ersetzt. Eigene Regeln gehören in `CLAUDE.md`.
 Aufrufe unten immer mit dem Python aus `CLAUDE.md`.
 
+## Ordner
+
+Das Studio nennt mit jedem Auftrag drei Ordner: den Ergebnisordner (Videos, Vorschlagsbilder, Kontaktübersichten), den Quellordner (HTML, Skripte, Ton) und den Ordner mit den eigenen Dateien (Logos, Bilder, Musik, Markenprofil). Unten stehen dafür die Ordner von „Allgemein“: `exports/<Gespräch>/`, `projekte/<Gespräch>/` und `assets/`. Arbeitet die Person für eine Marke, liegen sie unter `Marken/<Marke>/` – dann gelten überall die Ordner, die das Studio nennt, auch für das Markenprofil. Die Werkzeuge wissen das selbst. Den Weg aus dem Quellordner zu `tools/` nennt das Studio ebenfalls.
+
 ## Ablauf für jedes neue Video
 
 1. **Vorschlagsbilder.** Zuerst 4–5 Standbilder zur Auswahl zeigen und auf die Wahl der Person warten (siehe „Vorschlagsbilder“). Kommen Menschen, Tiere oder illustrierte Gegenstände vor, lies vorher `tools/FIGUREN.md`.
@@ -64,7 +68,7 @@ Kein Plan nötig bei kurzen Videos ohne Sprecher, bei Änderungen an einem beste
 
 ### Bewegungsbaukasten
 
-Rechne Bewegungen mit `tools/bewegung.js`, statt Kurven und Übergänge selbst zu schreiben. Einbinden in der HTML-Datei (sie liegt in `projekte/<Gespräch>/`): `<script src="../../tools/bewegung.js"></script>`. Danach steht `BEWEGUNG` bereit. Alle Funktionen rechnen nur aus `t`, also genau richtig für `seek(t)`.
+Rechne Bewegungen mit `tools/bewegung.js`, statt Kurven und Übergänge selbst zu schreiben. Einbinden in der HTML-Datei mit dem Weg zu `tools/`, den das Studio nennt – aus `projekte/<Gespräch>/` ist das `<script src="../../tools/bewegung.js"></script>`. Danach steht `BEWEGUNG` bereit. Alle Funktionen rechnen nur aus `t`, also genau richtig für `seek(t)`.
 
 ```js
 const B = BEWEGUNG;

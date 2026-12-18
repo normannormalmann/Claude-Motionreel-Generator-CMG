@@ -209,10 +209,12 @@
 
   function fillLogoOptions(selected) {
     const select = $('ed-logo');
-    const images = ctx.getAssets().filter((file) => file.type === 'image').map((file) => `assets/${file.name}`);
+    // Pfad relativ zum Studio-Ordner, z. B. assets/logo.png oder Marken/Cosona/Dateien/logo.png.
+    const folder = ctx.getFilesDir();
+    const images = ctx.getAssets().filter((file) => file.type === 'image').map((file) => `${folder}/${file.name}`);
     if (selected && !images.includes(selected)) images.push(selected);
     const none = new Option(t('kein Logo'), '');
-    select.replaceChildren(none, ...images.map((path) => new Option(path.replace('assets/', ''), path)));
+    select.replaceChildren(none, ...images.map((path) => new Option(path.split('/').pop(), path)));
     select.value = selected || '';
   }
 

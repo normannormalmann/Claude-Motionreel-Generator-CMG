@@ -674,7 +674,7 @@ class ChatTests(ServerTestCase):
         self.assertEqual(json.loads(self.request("POST", "/api/voice", body={"language": "en-US"})[1])["language"], "en-US")
         self.request("POST", "/api/chat", body={"message": "Zeig die umgebung"})
         items = self.wait_until_idle()
-        self.assertIn("dienst=google schluessel={} sprache=en-US".format(len(key)), [i.get("text") for i in items])
+        self.assertIn("dienst=google schluessel={} sprache=en-US dateien=assets".format(len(key)), [i.get("text") for i in items])
         # Der Schlüssel steht weder im Verlauf noch in der Antwort an den Browser.
         self.assertNotIn(key, (self.data / "chat.json").read_text(encoding="utf-8"))
 

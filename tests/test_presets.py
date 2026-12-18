@@ -51,8 +51,13 @@ class StoreTests(unittest.TestCase):
             {"name": "x", "text": "x", "brand": {"duration": 9999}},
             {"name": "x", "text": "x", "brand": {"logo": "../geheim.png"}},
             {"name": "x", "text": "x", "brand": {"logo": "assets/../../geheim.png"}},
+            {"name": "x", "text": "x", "brand": {"logo": "Marken/../tools/geheim.png"}},
+            {"name": "x", "text": "x", "brand": {"logo": "Marken/Kunde B/quellen/a.png"}},
             {"name": "x", "text": "x", "brand": {"colors": ["#000000"] * 7}},
         ]
+        long_logo = "Marken/{}/Dateien/{}.png".format("K" * 40, "l" * 100)
+        self.assertEqual(self.store.save({"name": "lang", "text": "x", "brand": {"logo": long_logo}})["brand"]["logo"],
+                         long_logo)
         for case in cases:
             with self.subTest(case=case), self.assertRaises(PresetError):
                 self.store.save(case)

@@ -307,7 +307,7 @@ def inspect_page(page, moments, width, height, report):
 
 
 def check_brand(shots, report, studio=None):
-    """Gibt es ein Markenprofil (assets/marke.json), fallen Bilder mit fremden Farbtönen auf."""
+    """Gibt es ein Markenprofil (marke.json bei den eigenen Dateien), fallen Bilder mit fremden Farbtönen auf."""
     try:
         import marke
     except ImportError:
@@ -327,8 +327,9 @@ def check_brand(shots, report, studio=None):
                 off.append(moment)
     if off:
         report.add(NOTE, "Bei {} s haben größere Flächen Farbtöne außerhalb des Markenprofils „{}“. Fix: die Farben "
-                         "aus assets/marke.json verwenden; bei Fotos, gewollten Bildern und Überblendungen zwischen zwei Markenfarben übergehen.".format(
-                             ", ".join("{:.1f}".format(moment) for moment in off), profile["name"]))
+                         "aus {} verwenden; bei Fotos, gewollten Bildern und Überblendungen zwischen zwei Markenfarben übergehen.".format(
+                             ", ".join("{:.1f}".format(moment) for moment in off), profile["name"],
+                             marke.profile_path().as_posix()))
 
 
 def command_frames(args):
