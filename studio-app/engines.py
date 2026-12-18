@@ -357,8 +357,8 @@ ENGINES = {engine.key: engine for engine in (ClaudeEngine(), CodexEngine())}
 MODEL_CHOICES = {
     "opus": ("claude", "opus"),
     "sonnet": ("claude", "sonnet"),
-    "codex": ("codex", "gpt-6.1-sol"),
-    "codex-max": ("codex", "gpt-6-astra"),
+    "codex": ("codex", "gpt-6.2-sol"),
+    "codex-max": ("codex", "gpt-6.3-astra"),
 }
 
 

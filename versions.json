@@ -1,6 +1,6 @@
 {
-  "cmg": "1.11.0",
-  "codex": "0.175.0",
+  "cmg": "1.12.0",
+  "codex": "0.179.0",
   "python_packages": {
     "playwright": "1.65.3",
     "pillow": "13.0.0",
