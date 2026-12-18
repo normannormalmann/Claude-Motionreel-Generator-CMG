@@ -34,7 +34,7 @@ FILES_VARIABLE = "CMG_DATEIEN"  # Ordner mit den eigenen Dateien der gewählten 
 def profile_path():
     """Wo das Markenprofil liegt: im Ordner, den das Studio nennt (nur innerhalb des Studio-Ordners), sonst assets."""
     folder = Path(os.environ.get(FILES_VARIABLE) or DEFAULT_FILES_DIR)
-    if folder.is_absolute() or folder.anchor or ".." in folder.parts:
+    if folder.is_absolute() or folder.anchor or ".." in folder.parts or ":" in str(folder):
         folder = Path(DEFAULT_FILES_DIR)
     return folder / PROFILE_NAME
 ROLES = {
